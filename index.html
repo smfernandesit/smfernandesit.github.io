@@ -86,6 +86,15 @@
   }
   nav a:hover { color: var(--text); }
   nav a.active { color: #fff; }
+  #btn-lang {
+    position: sticky; right: 0; z-index: 2; flex: none; cursor: pointer; white-space: nowrap;
+    font: 600 13px Inter, system-ui, sans-serif; color: var(--text); padding: 8px 12px; border-radius: 999px;
+    background: #1b1b2a; border: 1px solid var(--border); transition: border-color .25s;
+  }
+  #btn-lang:hover, #btn-lang:focus-visible { border-color: var(--accent-2); }
+  /* Petit écran : le menu défile sous le bouton, qui reste visible */
+  @media (max-width: 760px) { #btn-lang { box-shadow: 0 0 0 7px #0c0c14; margin-left: 6px; } }
+  html.lang-wait body { visibility: hidden; }
   .pill {
     position: absolute; top: 0; height: 100%; border-radius: 999px; z-index: 0;
     background: linear-gradient(90deg, rgba(139,92,246,.55), rgba(34,211,238,.35));
@@ -550,6 +559,22 @@
   }
 </style>
 <script>
+  // Langue : français par défaut, anglais avec le bouton du menu ou un lien en ?lang=en
+  (function () {
+    var v = (location.search.match(/[?&]lang=(fr|en)\b/) || [])[1];
+    try { if (v) localStorage.setItem('sf-lang', v); else v = localStorage.getItem('sf-lang'); } catch (e) {}
+    var en = window.SF_LANG_EN = v === 'en';
+    // T : traduit un texte fixe avec en.js (à défaut, il reste en français). L : choisit entre deux textes composés.
+    window.T = function (s) { return (en && window.SF_EN && window.SF_EN[s]) || s; };
+    window.L = function (fr, eng) { return en ? eng : fr; };
+    if (en) {
+      document.documentElement.lang = 'en';
+      document.documentElement.classList.add('lang-wait'); // évite de voir passer le texte français
+      document.write('<script src="en.js"><\/script>');
+    }
+  })();
+</script>
+<script>
   // Version texte par défaut : le CV se lit tout de suite ; la ville 3D se charge à la demande
   (function () { var v = null; try { v = localStorage.getItem('sf-view'); } catch (e) {} if (v !== '3d') document.documentElement.classList.add('text-mode'); })();
 </script>
@@ -617,6 +642,7 @@
     <a href="#perso">Perso</a>
     <a href="#contact">Contact</a>
   </nav>
+  <button type="button" id="btn-lang" lang="en" aria-label="Switch to English">🌐 EN</button>
 </header>
 
 <div id="labels"></div>
@@ -635,22 +661,22 @@
     function toText() {
       window.__sfText = true; document.documentElement.classList.add('text-mode'); l.classList.add('hide');
       var n = document.getElementById('gl-note');
-      if (n && !document.documentElement.classList.contains('sf-ready')) { n.textContent = window.__sfErr ? 'Version 3D indisponible sur cet appareil : ' + window.__sfErr : 'La version 3D a mis trop de temps à se charger sur cet appareil.'; n.hidden = false; }
+      if (n && !document.documentElement.classList.contains('sf-ready')) { n.textContent = window.__sfErr ? T('Version 3D indisponible sur cet appareil : ') + window.__sfErr : T('La version 3D a mis trop de temps à se charger sur cet appareil.'); n.hidden = false; }
     }
     skip.onclick = toText;
     var watching = false;
     window.__sfWatch = function () {
       if (watching) return; watching = true;
-      setTimeout(function () { if (!l.classList.contains('hide')) { msg.textContent = 'La ville met du temps à se construire sur cet appareil…'; skip.hidden = false; } }, 6000);
+      setTimeout(function () { if (!l.classList.contains('hide')) { msg.textContent = T('La ville met du temps à se construire sur cet appareil…'); skip.hidden = false; } }, 6000);
       setTimeout(function () { if (!l.classList.contains('hide')) toText(); }, 25000);
     };
     if (!document.documentElement.classList.contains('text-mode')) window.__sfWatch();
     addEventListener('error', function (e) {
       if (!(e instanceof ErrorEvent || (e.target && e.target.tagName === 'SCRIPT'))) return;
-      window.__sfErr = window.__sfErr || (e.message || 'un script ne s’est pas chargé') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '');
+      window.__sfErr = window.__sfErr || (e.message || T('un script ne s’est pas chargé')) + (e.lineno ? L(' (ligne ', ' (line ') + e.lineno + ')' : '');
       if (l.classList.contains('hide') || document.documentElement.classList.contains('text-mode')) return;
-      window.__sfErr = (e.message || 'un script ne s’est pas chargé') + (e.lineno ? ' (ligne ' + e.lineno + ')' : '');
-      msg.textContent = 'La 3D n’a pas pu démarrer : ' + window.__sfErr + '.';
+      window.__sfErr = (e.message || T('un script ne s’est pas chargé')) + (e.lineno ? L(' (ligne ', ' (line ') + e.lineno + ')' : '');
+      msg.textContent = T('La 3D n’a pas pu démarrer : ') + window.__sfErr + '.';
       skip.hidden = false;
     }, true);
   })();
@@ -1048,6 +1074,35 @@
   <p>Indices : kamehameha, siuuu, us-east-1, gandalf, sudo… Le reste se cache dans les pages. Et sur mobile, essaie un appui long sur mon avatar. 😉</p>
 </form>
 
+<script>
+  // Traduction de la page : chaque bloc de texte est remplacé par sa version de en.js
+  (function () {
+    var btn = document.getElementById('btn-lang'), en = window.SF_LANG_EN;
+    if (en) {
+      var norm = function (s) { return s.replace(/\s+/g, ' ').trim(); };
+      (function walk(el) {
+        ['title', 'aria-label', 'placeholder', 'href'].forEach(function (a) { if (el.hasAttribute(a) && el !== btn) el.setAttribute(a, T(norm(el.getAttribute(a)))); });
+        if (/^(script|style|svg|canvas)$/i.test(el.tagName) || el === btn) return;
+        if ([].some.call(el.childNodes, function (n) { return n.nodeType === 3 && n.data.trim(); })) {
+          var fr = norm(el.innerHTML), tr = T(fr);
+          // Le texte français reste en mémoire : la ville s'en sert pour retrouver la carte d'un objet
+          if (tr !== fr) { el.setAttribute('data-fr', el.textContent); el.innerHTML = tr; return; }
+        }
+        [].forEach.call(el.children, walk);
+      })(document.body);
+      document.title = T(document.title);
+      var desc = document.querySelector('meta[name="description"]'); desc.content = T(desc.content);
+      btn.textContent = '🌐 FR'; btn.lang = 'fr'; btn.setAttribute('aria-label', 'Passer en français');
+      document.documentElement.classList.remove('lang-wait');
+    }
+    btn.addEventListener('click', function () {
+      var next = en ? 'fr' : 'en', saved = false;
+      try { localStorage.setItem('sf-lang', next); saved = localStorage.getItem('sf-lang') === next; } catch (e) {}
+      if (saved && !/[?&]lang=/.test(location.search)) location.reload();
+      else location.href = location.pathname + (saved ? '' : '?lang=' + next) + location.hash;
+    });
+  })();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
@@ -1066,6 +1121,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 (() => {
+  const T = window.T, L = window.L, LOCALE = L('fr-FR', 'en-GB');
   // ================= La maquette : un campus-aéroport qu'on explore =================
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canvas = document.getElementById('scene');
@@ -1083,7 +1139,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   const glowColor = (hex, k) => new THREE.Color(hex).multiplyScalar(k); // > 1 : la couleur passe dans le bloom
   function canvasTex(w, h, draw, srgb = true) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    draw(c.getContext('2d'), w, h);
+    const ctx = c.getContext('2d'), fill = ctx.fillText;
+    ctx.fillText = (s, ...a) => fill.call(ctx, T(s), ...a); // les panneaux de la ville suivent la langue
+    draw(ctx, w, h);
     const t = new THREE.CanvasTexture(c);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -1997,7 +2055,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
       ball.rotation.y = -Math.PI / 2; ball.userData.dynamic = true;
       anims.push(t => { ball.position.y = .3 + Math.sin(t * 2 + k) * .06; });
       say(ball, .3, () => foundBalls < 7
-        ? `🐉 Boule de cristal à ${k + 1} étoile${k ? 's' : ''} ! ${foundBalls}/7 trouvées. Les autres sont cachées sur la maquette.`
+        ? L(`🐉 Boule de cristal à ${k + 1} étoile${k ? 's' : ''} ! ${foundBalls}/7 trouvées. Les autres sont cachées sur la maquette.`,
+          `🐉 The ${k + 1}-star Dragon Ball! ${foundBalls}/7 found. The others are hidden in the city.`)
         : '🐉 Les 7 boules de cristal sont réunies. Shenron apparaît !', {
         marker: false, card: ['perso', 'Animés'],
         tap: () => { ball.visible = false; ball.userData.action = null; foundBalls++; if (foundBalls === 7) magic('shenron'); }
@@ -2023,7 +2082,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
       flames.push(mesh(new THREE.SphereGeometry(.05, 8, 8), glowMat(0xffb35c, 4), Math.cos(a) * .4, 1.2, Math.sin(a) * .4, g));
     }
     anims.push(t => flames.forEach((f, k) => f.scale.setScalar(.8 + Math.sin(t * 12 + k) * .25)));
-    say(g, 1.5, () => `🎂 ${document.querySelector('.age').textContent} ans : le début de l’aventure, et déjà architecte SI.`, { card: ['moi', '🎂'] });
+    say(g, 1.5, () => L(`🎂 ${age} ans : le début de l’aventure, et déjà architecte SI.`, `🎂 ${age} years old: the adventure is just beginning, and already an IT architect.`), { card: ['moi', '🎂'] });
   }
   {
     const g = group(-10, -26);
@@ -2636,13 +2695,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   for (const [id, p] of Object.entries(places)) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'place-label';
-    b.innerHTML = `<b>${p.name}</b><span>${p.sub}</span><em>Entrer →</em>`;
+    b.innerHTML = `<b>${T(p.name)}</b><span>${T(p.sub)}</span><em>${T('Entrer →')}</em>`;
     b.addEventListener('click', () => { location.hash = id; });
     labelsEl.appendChild(b); p.el = b;
   }
   let activePoi = null, poiTimer;
   const bubbleText = document.createElement('p'), bubbleMore = document.createElement('button');
-  bubbleMore.type = 'button'; bubbleMore.textContent = 'Voir dans le CV →';
+  bubbleMore.type = 'button'; bubbleMore.textContent = T('Voir dans le CV →');
   bubbleEl.append(bubbleText, bubbleMore);
   bubbleMore.addEventListener('click', () => { const ref = activePoi?.card; hideBubble(); if (ref) openCard(ref); });
   // Compteur d'objets découverts : chaque objet touché change de couleur
@@ -2653,20 +2712,20 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
     discovered.add(poi);
     foundCount.textContent = discovered.size;
     poi.markerSprite?.material.color.copy(glowColor(0x34d399, 1.3));
-    if (discovered.size === totalPois) setTimeout(() => toast(`🔍 ${totalPois}/${totalPois} : tu as exploré toute la ville. Respect !`), 1500);
+    if (discovered.size === totalPois) setTimeout(() => toast(L(`🔍 ${totalPois}/${totalPois} : tu as exploré toute la ville. Respect !`, `🔍 ${totalPois}/${totalPois}: you've explored the whole city. Respect!`)), 1500);
   }
   function showBubble(poi, quiet) {
     if (!poi.text) return;
     if (!quiet) { discover(poi); blip(); }
     activePoi = poi;
-    bubbleText.textContent = typeof poi.text === 'function' ? poi.text() : poi.text;
+    bubbleText.textContent = T(typeof poi.text === 'function' ? poi.text() : poi.text);
     bubbleMore.hidden = !poi.card;
     bubbleEl.classList.add('show');
     clearTimeout(poiTimer); poiTimer = setTimeout(hideBubble, 9000);
   }
   // Retrouve la carte du CV qui correspond à un objet, l'ouvre et la fait briller
   function findCard(sec, needle) {
-    return [...document.querySelectorAll(`#${sec} .card, #${sec} .fact`)].find(el => [...el.querySelectorAll('h3, b, .stat > span')].some(h => h.textContent.includes(needle)));
+    return [...document.querySelectorAll(`#${sec} .card, #${sec} .fact`)].find(el => [...el.querySelectorAll('h3, b, .stat > span')].some(h => (h.dataset.fr || h.textContent).includes(needle)));
   }
   function openCard([sec, needle]) {
     location.hash = sec;
@@ -2728,7 +2787,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   canvas.addEventListener('webglcontextlost', e => {
     e.preventDefault();
     if (textMode) return;
-    document.getElementById('loader-msg').textContent = 'La 3D s’est arrêtée : la mémoire de l’appareil est saturée.';
+    document.getElementById('loader-msg').textContent = T('La 3D s’est arrêtée : la mémoire de l’appareil est saturée.');
     document.getElementById('loader-skip').hidden = false;
     document.getElementById('loader').classList.remove('hide');
   });
@@ -2876,7 +2935,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
       page.querySelectorAll('.bar i').forEach(b => { b.style.width = 0; setTimeout(() => b.style.width = b.dataset.w + '%', 300); });
       page.querySelectorAll('.count').forEach(el => {
         const to = +el.dataset.to, t0 = performance.now();
-        (function tick(now) { const p = Math.min((now - t0) / 1400, 1); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString('fr-FR'); if (p < 1) requestAnimationFrame(tick); })(t0);
+        (function tick(now) { const p = Math.min((now - t0) / 1400, 1); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString(LOCALE); if (p < 1) requestAnimationFrame(tick); })(t0);
       });
     } else {
       openId = null;
@@ -2888,16 +2947,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   document.fonts.ready.then(movePill);
   document.getElementById('panel-close').addEventListener('click', () => { location.hash = 'explorer'; });
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('panel-open') && document.getElementById('tour').hidden) location.hash = 'explorer'; });
-  hintEl.textContent = matchMedia('(hover: none)').matches
+  hintEl.textContent = T(matchMedia('(hover: none)').matches
     ? 'Glisse pour te balader · pince pour zoomer · touche un quartier pour y entrer ✦'
-    : 'Glisse pour te balader · clic droit pour tourner · molette pour zoomer · clique un quartier pour y entrer ✦';
+    : 'Glisse pour te balader · clic droit pour tourner · molette pour zoomer · clique un quartier pour y entrer ✦');
 
   // ---------- Version texte, jour / nuit, ambiance sonore ----------
   const btnText = document.getElementById('btn-text'), btnDay = document.getElementById('btn-day'), btnSound = document.getElementById('btn-sound');
   function setTextMode(on) {
     textMode = on;
     document.documentElement.classList.toggle('text-mode', on);
-    btnText.textContent = on ? '🏙️ Version 3D' : '📄 Version texte';
+    btnText.textContent = T(on ? '🏙️ Version 3D' : '📄 Version texte');
     try { localStorage.setItem('sf-view', on ? 'text' : '3d'); } catch (e) {}
     if (!on && !loaded) window.__sfWatch?.();
     if (on) { hideBubble(); document.querySelectorAll('.count').forEach(el => { el.textContent = el.dataset.to; }); document.querySelectorAll('.page .card.pre').forEach(c => c.classList.remove('pre')); }
@@ -2931,7 +2990,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
     renderer.toneMappingExposure = on ? 1 : 1.1;
     bloomPass.strength = on ? .25 : .55;
     btnDay.textContent = on ? '🌙' : '☀️';
-    btnDay.setAttribute('aria-label', on ? 'Passer en mode nuit' : 'Passer en mode jour');
+    btnDay.setAttribute('aria-label', T(on ? 'Passer en mode nuit' : 'Passer en mode jour'));
     btnDay.dataset.on = on ? '1' : '';
     try { localStorage.setItem('sf-day', on ? '1' : '0'); } catch (e) {}
   }
@@ -2972,7 +3031,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
       audio.master.gain.linearRampToValueAtTime(audio.on ? .5 : 0, audio.ctx.currentTime + .6);
     }
     btnSound.textContent = audio.on ? '🔊' : '🔇';
-    btnSound.setAttribute('aria-label', audio.on ? 'Couper le son' : 'Activer le son');
+    btnSound.setAttribute('aria-label', T(audio.on ? 'Couper le son' : 'Activer le son'));
   });
 
   try { if (localStorage.getItem('sf-day') === '1') setDay(true); } catch (e) {}
@@ -3086,6 +3145,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
   // ---------- OM : derniers résultats en direct ----------
   const OM_ID = '176';
+  const resLabel = L({ V: 'V', N: 'N', D: 'D' }, { V: 'W', N: 'D', D: 'L' });
   const moods = [
     "0 victoire sur les 5 derniers matchs. Je reste fidèle : c'est ça, être supporter. 🫠",
     "Une victoire sur cinq. Officiellement, on appelle ça une « phase de reconstruction ».",
@@ -3107,19 +3167,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
         const a = +(om.score.displayValue ?? om.score), b = +(opp.score.displayValue ?? opp.score);
         const res = a > b ? 'V' : a === b ? 'N' : 'D';
         if (res === 'V') wins++;
-        const date = new Date(e.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-        return { res, html: `<div class="om-row"><span class="date">${date}</span><span>${om.homeAway === 'home' ? 'vs' : '@'} ${opp.team.displayName}</span><span class="score">${a} – ${b}</span><span class="res res-${res}">${res}</span></div>` };
+        const date = new Date(e.date).toLocaleDateString(LOCALE, { day: '2-digit', month: 'short' });
+        return { res, html: `<div class="om-row"><span class="date">${date}</span><span>${om.homeAway === 'home' ? 'vs' : '@'} ${opp.team.displayName}</span><span class="score">${a} – ${b}</span><span class="res res-${res}">${resLabel[res]}</span></div>` };
       });
       document.getElementById('om-list').innerHTML = rows.map(r => r.html).join('');
-      document.getElementById('om-form').innerHTML = rows.slice().reverse().map(r => `<b class="res-${r.res}">${r.res}</b>`).join('');
-      document.getElementById('om-mood').textContent = moods[wins];
+      document.getElementById('om-form').innerHTML = rows.slice().reverse().map(r => `<b class="res-${r.res}">${resLabel[r.res]}</b>`).join('');
+      document.getElementById('om-mood').textContent = T(moods[wins]);
     })
     .catch(() => {
-      document.getElementById('om-mood').textContent = "Impossible de charger les résultats. Honnêtement, c'est peut-être mieux comme ça. 🙈";
+      document.getElementById('om-mood').textContent = T("Impossible de charger les résultats. Honnêtement, c'est peut-être mieux comme ça. 🙈");
     });
 
   // ---------- Footballeurs : saison en cours (ESPN) et carrière (Wikipédia) ----------
-  const fmt = n => n.toLocaleString('fr-FR');
+  const fmt = n => n.toLocaleString(LOCALE);
   const ageOf = (y, m, d) => now.getFullYear() - y - (now < new Date(now.getFullYear(), m - 1, d) ? 1 : 0);
 
   function seasonStats(espnId, id, mood) {
@@ -3130,14 +3190,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
         const val = name => +s.stats[cat.names.indexOf(name)];
         const goals = val('G');
         document.getElementById(id + '-stats').innerHTML =
-          `<div><b>${goals}</b><span>Buts</span></div>` +
-          `<div><b>${val('A')}</b><span>Passes décisives</span></div>` +
-          `<div><b>${val('STRT')}</b><span>Titularisations</span></div>` +
-          `<div><b>${val('SOG')}</b><span>Tirs cadrés</span></div>`;
-        document.getElementById(id + '-src').textContent = `${s.season.displayName} · en direct · sources ESPN et Wikipédia`;
+          `<div><b>${goals}</b><span>${T('Buts')}</span></div>` +
+          `<div><b>${val('A')}</b><span>${T('Passes décisives')}</span></div>` +
+          `<div><b>${val('STRT')}</b><span>${T('Titularisations')}</span></div>` +
+          `<div><b>${val('SOG')}</b><span>${T('Tirs cadrés')}</span></div>`;
+        document.getElementById(id + '-src').textContent = `${s.season.displayName} · ${L('en direct · sources ESPN et Wikipédia', 'live · sources: ESPN and Wikipedia')}`;
         document.getElementById(id + '-mood').textContent = mood(goals);
       })
-      .catch(() => { document.getElementById(id + '-mood').textContent = "Stats indisponibles pour le moment. Mais on sait tous qu'il a marqué."; });
+      .catch(() => { document.getElementById(id + '-mood').textContent = T("Stats indisponibles pour le moment. Mais on sait tous qu'il a marqué."); });
   }
 
   // Totaux lus dans les tableaux « Career statistics » de Wikipédia
@@ -3156,26 +3216,30 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
     // Club : ligne « Career total ». Sélection : dernière ligne « Total », celle de l'équipe A.
     const [club, intl] = await Promise.all([totals(sub('Club'), 'Career total'), totals(sub('International'), 'Total')]);
     document.getElementById(id + '-career').innerHTML =
-      `<div><b>${fmt(club.goals + intl.goals)}</b><span>Buts officiels</span></div>` +
-      `<div><b>${fmt(club.apps + intl.apps)}</b><span>Matchs</span></div>` +
-      `<div><b>${fmt(club.goals)}</b><span>Buts en club</span></div>` +
-      `<div><b>${fmt(intl.goals)}</b><span>Buts avec ${country}</span></div>`;
+      `<div><b>${fmt(club.goals + intl.goals)}</b><span>${T('Buts officiels')}</span></div>` +
+      `<div><b>${fmt(club.apps + intl.apps)}</b><span>${T('Matchs')}</span></div>` +
+      `<div><b>${fmt(club.goals)}</b><span>${T('Buts en club')}</span></div>` +
+      `<div><b>${fmt(intl.goals)}</b><span>${L('Buts avec', 'Goals for')} ${country}</span></div>`;
   }
   const careerFallback = id => () => {
-    document.getElementById(id + '-career').innerHTML = '<div><b>∞</b><span>Trop de buts pour les compter</span></div>';
+    document.getElementById(id + '-career').innerHTML = T('<div><b>∞</b><span>Trop de buts pour les compter</span></div>');
   };
 
   const cr7Age = ageOf(1985, 2, 5);
   seasonStats(22774, 'cr7', g => g > 0
-    ? `${g} but${g > 1 ? 's' : ''} cette saison, à ${cr7Age} ans. Pendant ce temps, moi, je négocie encore avec la piste verte. SIUUU ! 🐐`
-    : `Pas encore de but cette saison… Ça ne va pas durer. SIUUU en approche. 🐐`);
-  careerStats('Cristiano_Ronaldo', 'cr7', 'le Portugal').catch(careerFallback('cr7'));
+    ? L(`${g} but${g > 1 ? 's' : ''} cette saison, à ${cr7Age} ans. Pendant ce temps, moi, je négocie encore avec la piste verte. SIUUU ! 🐐`,
+      `${g} goal${g > 1 ? 's' : ''} this season, at ${cr7Age}. Meanwhile, I'm still negotiating with the beginner slope. SIUUU! 🐐`)
+    : L(`Pas encore de but cette saison… Ça ne va pas durer. SIUUU en approche. 🐐`,
+      `No goals yet this season… It won't last. SIUUU incoming. 🐐`));
+  careerStats('Cristiano_Ronaldo', 'cr7', L('le Portugal', 'Portugal')).catch(careerFallback('cr7'));
 
   const mbappeGap = ageOf(1998, 12, 20) - age;
   seasonStats(231388, 'mbappe', g => g > 0
-    ? `${g} but${g > 1 ? 's' : ''} cette saison avec le Real. Il n'a que ${mbappeGap} an${mbappeGap > 1 ? 's' : ''} de plus que moi… je préfère ne pas comparer. ⚡`
-    : `Pas encore de but cette saison. Même les fusées ont besoin d'un temps d'allumage. ⚡`);
-  careerStats('Kylian_Mbapp%C3%A9', 'mbappe', 'la France').catch(careerFallback('mbappe'));
+    ? L(`${g} but${g > 1 ? 's' : ''} cette saison avec le Real. Il n'a que ${mbappeGap} an${mbappeGap > 1 ? 's' : ''} de plus que moi… je préfère ne pas comparer. ⚡`,
+      `${g} goal${g > 1 ? 's' : ''} this season with Real. He's only ${mbappeGap} year${mbappeGap > 1 ? 's' : ''} older than me… I'd rather not compare. ⚡`)
+    : L(`Pas encore de but cette saison. Même les fusées ont besoin d'un temps d'allumage. ⚡`,
+      `No goals yet this season. Even rockets need time to ignite. ⚡`));
+  careerStats('Kylian_Mbapp%C3%A9', 'mbappe', L('la France', 'France')).catch(careerFallback('mbappe'));
 
   // ---------- Kaylia Nemour : palmarès lu dans l'infobox Wikipédia ----------
   (async () => {
@@ -3190,12 +3254,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
     }
     const [g, s, b] = medals['Total'];
     document.getElementById('nemour-stats').innerHTML =
-      `<div><b>${medals['Olympic Games'][0]}</b><span>🥇 Or olympique</span></div>` +
-      `<div><b>${medals['World Championships'][0]}</b><span>Titres mondiaux</span></div>` +
-      `<div><b>${g + s + b}</b><span>Médailles en championnats</span></div>` +
-      `<div><b>${medals['World Cup'][0]}</b><span>Victoires en Coupe du monde</span></div>`;
+      `<div><b>${medals['Olympic Games'][0]}</b><span>${T('🥇 Or olympique')}</span></div>` +
+      `<div><b>${medals['World Championships'][0]}</b><span>${T('Titres mondiaux')}</span></div>` +
+      `<div><b>${g + s + b}</b><span>${T('Médailles en championnats')}</span></div>` +
+      `<div><b>${medals['World Cup'][0]}</b><span>${T('Victoires en Coupe du monde')}</span></div>`;
   })().catch(() => {
-    document.getElementById('nemour-stats').innerHTML = "<div><b>🥇</b><span>Championne olympique, et c'est déjà pas mal</span></div>";
+    document.getElementById('nemour-stats').innerHTML = T("<div><b>🥇</b><span>Championne olympique, et c'est déjà pas mal</span></div>");
   });
 
   // ---------- Échecs : classement chess.com en direct ----------
@@ -3206,18 +3270,19 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
       if (!rapid) throw new Error('pas de parties en rapide');
       const elo = rapid.last.rating, best = rapid.best?.rating ?? elo, { win, loss, draw } = rapid.record;
       document.getElementById('chess-stats').innerHTML =
-        `<div><b>${elo}</b><span>Elo rapide</span></div>` +
-        `<div><b>${best}</b><span>Mon record</span></div>` +
-        `<div><b>${win} / ${draw} / ${loss}</b><span>V / N / D</span></div>`;
+        `<div><b>${elo}</b><span>${T('Elo rapide')}</span></div>` +
+        `<div><b>${best}</b><span>${T('Mon record')}</span></div>` +
+        `<div><b>${win} / ${draw} / ${loss}</b><span>${T('V / N / D')}</span></div>`;
       const level = elo < 500 ? "Je connais la règle du roque. Presque."
         : elo < 800 ? "Je sais que le cavalier se déplace en L. Pour le reste, j'improvise."
         : elo < 1200 ? "Je commence à voir les fourchettes… juste après m'être fait prendre."
         : "Bon, finalement, je ne suis peut-être pas si nul.";
       const bilan = win > loss ? " Bilan positif, techniquement. 😏" : " Le bilan ? Je préfère parler de victoires morales.";
-      document.getElementById('chess-mood').textContent = `Je suis nul, et les chiffres le prouvent. ${level}${bilan}`;
+      document.getElementById('chess-mood').textContent = L(`Je suis nul, et les chiffres le prouvent. ${level}${bilan}`,
+      `I'm terrible, and the numbers prove it. ${T(level)}${T(bilan)}`);
     })
     .catch(() => {
-      document.getElementById('chess-mood').textContent = "Impossible de charger mon classement. Pas plus mal pour ma réputation. ♟️";
+      document.getElementById('chess-mood').textContent = T("Impossible de charger mon classement. Pas plus mal pour ma réputation. ♟️");
     });
 
   // ---------- Cartes inclinables en 3D ----------
@@ -3236,13 +3301,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   const toastEl = document.getElementById('toast');
   let toastTimer;
   function toast(msg) {
-    toastEl.textContent = msg; toastEl.classList.add('show');
+    toastEl.textContent = T(msg); toastEl.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
   // Phrase d'accroche qui s'écrit toute seule
   const roles = ['architecte cloud ☁️', 'ceinture bleue de JJB 🥋', "supporter de l'OM (malgré tout) 💙",
-    'grand frère de 4 petites sœurs 👧', 'fan de Dragon Ball Z 🐉', 'amoureux du pain 🥖', 'curieux de tout 🔭'];
+    'grand frère de 4 petites sœurs 👧', 'fan de Dragon Ball Z 🐉', 'amoureux du pain 🥖', 'curieux de tout 🔭'].map(s => T(s));
   const typerEl = document.getElementById('typer');
   if (reduceMotion) typerEl.textContent = roles[0];
   else (async function type() {
@@ -3326,7 +3391,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   avatar.addEventListener('click', () => {
     if (longPressed) { longPressed = false; return; }
     factIdx = (factIdx + 1) % facts.length;
-    bubble.textContent = facts[factIdx]; bubble.classList.add('show');
+    bubble.textContent = T(facts[factIdx]); bubble.classList.add('show');
     avatar.classList.remove('jump'); void avatar.offsetWidth; avatar.classList.add('jump');
     clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove('show'), 3500);
   });
@@ -3480,7 +3545,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   // 🧙 Gandalf barre la route
   function gandalf() {
     outageEl.className = 'show gandalf';
-    outageEl.innerHTML = '<div>🧙‍♂️<br>VOUS NE PASSEREZ PAS !</div>';
+    outageEl.innerHTML = T('<div>🧙‍♂️<br>VOUS NE PASSEREZ PAS !</div>');
     setTimeout(() => { outageEl.className = ''; toast('… Bon, toi, tu peux passer. 😄'); }, 2400);
     found('gandalf');
   }
@@ -3518,10 +3583,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   function outage() {
     outageEl.className = 'show';
     cityAlert = 4.6; // la ville-cloud et le datacenter passent en alerte
-    outageEl.innerHTML = '<div>⚠️ 503 Service Unavailable<br>us-east-1 ne répond plus.<br>Le site est tombé… 😱</div>';
+    outageEl.innerHTML = T('<div>⚠️ 503 Service Unavailable<br>us-east-1 ne répond plus.<br>Le site est tombé… 😱</div>');
     setTimeout(() => {
       outageEl.className = 'show ok';
-      outageEl.innerHTML = '<div>✅ Basculement automatique sur eu-west-3 (Paris)<br>Pas de panique, j\'avais prévu un PRA. 😎</div>';
+      outageEl.innerHTML = T('<div>✅ Basculement automatique sur eu-west-3 (Paris)<br>Pas de panique, j\'avais prévu un PRA. 😎</div>');
     }, 2200);
     setTimeout(() => { outageEl.className = ''; }, 4600);
     found('us-east-1');
@@ -3582,7 +3647,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   // Version texte : la visite fait défiler le CV et éclaire chaque bloc
   const textTourSteps = [
     { sel: 'h1', text: "Salut ! Moi, c'est Samuel. Je te fais faire le tour de mon CV en une minute. 👋" },
-    { sel: '#moi .two', text: `En bref : ${age} ans, architecte SI chez Safran, grand frère de quatre petites sœurs. Et oui, c'est moi sur l'avatar. 😎` },
+    { sel: '#moi .two', text: L(`En bref : ${age} ans, architecte SI chez Safran, grand frère de quatre petites sœurs. Et oui, c'est moi sur l'avatar. 😎`,
+      `In short: ${age} years old, IT architect at Safran, big brother to four little sisters. And yes, that's me on the avatar. 😎`) },
     { sel: '#moi .path', text: "Mon cap : utiliser le cloud aujourd'hui, comprendre comment il est construit, et un jour le construire moi-même. 🚀" },
     { sel: '#pro .timeline', text: "Mon parcours : Safran, trois ans de sécurité chez BNP Paribas en alternance, l'ESIEE Paris, et un semestre à Kuala Lumpur." },
     { sel: () => document.querySelector('#pro .skill-note').closest('.card'), text: "Mes compétences. Il y en a beaucoup : en tant qu'architecte, je dois comprendre chaque brique, même quand d'autres l'implémentent." },
@@ -3619,10 +3685,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
     tStep = i;
     const step = tourSteps[i];
     clearTimeout(tTimer); clearTimeout(tShowTimer);
-    tourStepEl.textContent = `Visite guidée · ${i + 1}/${tourSteps.length}`;
-    tourText.textContent = step.text;
+    tourStepEl.textContent = L(`Visite guidée · ${i + 1}/${tourSteps.length}`,
+      `Guided tour · ${i + 1}/${tourSteps.length}`);
+    tourText.textContent = T(step.text);
     tourPrev.disabled = i === 0;
-    tourNext.textContent = i === tourSteps.length - 1 ? 'Terminer ✓' : 'Suivant →';
+    tourNext.textContent = T(i === tourSteps.length - 1 ? 'Terminer ✓' : 'Suivant →');
     spot.classList.remove('on'); tTarget = null;
     if (step.fly) {
       if (location.hash !== '#explorer') location.hash = 'explorer';
@@ -3658,7 +3725,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   tourPrev.addEventListener('click', () => tStep > 0 && showStep(tStep - 1));
   tourAuto.addEventListener('click', () => {
     tAuto = !tAuto;
-    tourAuto.textContent = tAuto ? '⏸ Pause' : '▶ Lecture';
+    tourAuto.textContent = T(tAuto ? '⏸ Pause' : '▶ Lecture');
     if (tAuto) showStep(tStep);
     else {
       clearTimeout(tTimer);
@@ -3670,12 +3737,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
   // Quand on change d'onglet du navigateur
   const baseTitle = document.title;
   document.addEventListener('visibilitychange', () => {
-    document.title = document.hidden ? 'Reviens, il reste du pain 🥖' : baseTitle;
+    document.title = document.hidden ? T('Reviens, il reste du pain 🥖') : baseTitle;
   });
 
   // Un mot pour les curieux qui ouvrent la console
-  console.log('%cTu regardes le code ? On devrait discuter. 👋', 'font: 700 16px sans-serif; color: #8b5cf6');
-  console.log('smfernandes.it@gmail.com · 16 easter eggs sont cachés. Indices : ↑↑↓↓←→←→BA, tape « kamehameha », « siuuu », « us-east-1 », « gandalf », « sudo »… et double-clique où tu veux.');
+  console.log(T('%cTu regardes le code ? On devrait discuter. 👋'), 'font: 700 16px sans-serif; color: #8b5cf6');
+  console.log(T('smfernandes.it@gmail.com · 16 easter eggs sont cachés. Indices : ↑↑↓↓←→←→BA, tape « kamehameha », « siuuu », « us-east-1 », « gandalf », « sudo »… et double-clique où tu veux.'));
 })();
 </script>
 
