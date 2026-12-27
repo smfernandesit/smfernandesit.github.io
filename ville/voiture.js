@@ -65,7 +65,7 @@ export class Conduite {
     pos.x += vel.x * dt; pos.z += vel.z * dt;
     let hit = w.push(pos, vel, 1.05);
     let g = w.ground(pos.x, pos.z);
-    if (g - Math.max(g0, pos.y) > .55 || (w.normal(pos.x, pos.z).y < .74 && g > g0)) { pos.x = ox; pos.z = oz; hit = Math.max(hit, this.speed); vel.x *= -.35; vel.z *= -.35; g = g0; }
+    if (g - Math.max(g0, pos.y) > .55 || (w.normal(pos.x, pos.z).y < .74 && g > g0)) { pos.x = ox; pos.z = oz; hit = Math.max(hit, this.speed); vel.x *= -.35; vel.z *= -.35; const n = w.normal(ox, oz); if (n.y < .9) { pos.x += n.x * 3 * dt; pos.z += n.z * 3 * dt; } g = w.ground(pos.x, pos.z); }
     if (this.air) { this.vy -= 24 * dt; pos.y += this.vy * dt; if (pos.y <= g) { pos.y = g; this.air = false; this.lift = 0; this.bv = Math.min(0, this.vy) * .16; if (this.vy < -5) this.landed = -this.vy; } }
     else { const rise = clamp((g - pos.y) / dt, -30, 12); if (pos.y - g > .28 || (this.lift > 3 && rise < this.lift - 5)) { this.air = true; this.vy = Math.max(0, this.lift); } else { this.lift = rise; pos.y = g; } }
     if (hit > 3) { this.hit = hit; this.bv += hit * .04; }

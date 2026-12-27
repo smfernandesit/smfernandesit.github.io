@@ -236,7 +236,7 @@ const DEPART = { sport: [0, 21, Math.PI], place: [165, 33, Math.PI] }; for (cons
   const intro = t => { const k = calm ? 0 : t * .03, a = .62 + Math.sin(k) * .4, R = camera.aspect > 1 ? 118 : 126; camera.position.set(PLACE.x + Math.sin(a) * R, 52 + Math.sin(k * 1.4) * 5, PLACE.z + Math.cos(a) * R); camera.lookAt(PLACE.x - (camera.aspect > 1 ? 26 : 0), 6, PLACE.z - 12); };
 
   // ---------- Boucle ----------
-  let eco = false, nb = 0, last = performance.now(), slow = 0, frames = 0, T = 0, acc = 0;
+  const bloc = { x: 0, z: 0, av: 0, ar: 0 }; let eco = false, nb = 0, last = performance.now(), slow = 0, frames = 0, T = 0, acc = 0;
   function update(dt) {
     T += dt; uTime.value = T; anims.forEach(f => f(T));
     if (playing) {
@@ -248,6 +248,9 @@ const DEPART = { sport: [0, 21, Math.PI], place: [165, 33, Math.PI] }; for (cons
       if (v.pos.y < -1.7) { toast(L('Bon. Pour la natation, on repassera. 🏊', 'Right. Swimming can wait. 🏊')); v.place(...(v.pos.x < 92 ? [-4, 53, -Math.PI / 2] : DEPART[zoneOf(v.pos.x, v.pos.z) || 'place'])); first = true; course = null; }
       showStop(STOPS.find(q => Math.hypot(q.x - v.pos.x, q.z - v.pos.z) < q.r) || null);
       if (audio) { const n = audio.c.currentTime, r = 48 + Math.abs(v.f || 0) * 5.2 + (inp.gas ? 14 : 0); audio.o.frequency.setTargetAtTime(r, n, .06); audio.o2.frequency.setTargetAtTime(r / 2, n, .06); audio.lp.frequency.setTargetAtTime(260 + v.speed * 38 + Math.abs(inp.gas) * 200, n, .08); audio.eg.gain.setTargetAtTime(.05 + Math.abs(inp.gas) * .05, n, .1); audio.crowd.gain.setTargetAtTime(cheer.value * .2, n, .2); audio.skid.gain.setTargetAtTime(!v.air && v.slip > 4 ? .05 : 0, n, .05); }
+      // Coincée malgré la marche avant et la marche arrière : on la replace
+      if (Math.hypot(v.pos.x - bloc.x, v.pos.z - bloc.z) > 1.5) Object.assign(bloc, { x: v.pos.x, z: v.pos.z, av: 0, ar: 0 }); else if (inp.gas > 0) bloc.av += dt; else if (inp.gas < 0) bloc.ar += dt;
+      if (bloc.av > 1.2 && bloc.ar > 1.2) { v.place(...DEPART[zoneOf(v.pos.x, v.pos.z) || 'place']); first = true; course = null; toast(L('Voiture dégagée !', 'Car freed!')); }
       chrono(dt); if (++nb % 3 === 0) dessiner(); chase(dt);
     } else intro(T);
     pastille.forEach((o, i) => { const d = o.position.distanceTo(camera.position); o.visible = playing && d < 120 && stop !== STOPS[i]; o.position.y = o.userData.y + Math.sin(T * 2 + i) * .15; o.material.opacity = (seen.has(STOPS[i]) ? .4 : 1) * clamp((120 - d) / 25); });
