@@ -181,7 +181,7 @@ export function phare(scene, ctx) {
   mesh(new THREE.LatheGeometry([[2.1, 0], [1.75, 3], [1.45, 7], [1.25, 11.5]].map(p => new THREE.Vector2(...p)), 32), std({ map: stripe }), 0, 1, 0, g);
   mesh(cyl(1.9, 1.5, .4, 28), M.sombre, 0, 12.6, 0, g); mesh(new THREE.TorusGeometry(1.8, .05, 6, 32), M.sombre, 0, 13.5, 0, g).rotation.x = Math.PI / 2;
   mesh(cyl(.95, .95, 1.7, 12, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.7, 1.3) }), 0, 13.7, 0, g).castShadow = false; mesh(new THREE.ConeGeometry(1.4, 1.3, 20), std({ color: '#d8402c' }), 0, 15.2, 0, g); mesh(new THREE.SphereGeometry(.2), M.metal, 0, 16, 0, g);
-  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.75,.42)*pow(vU.y,2.5)*.3,1.); }' });
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.75,.42)*pow(clamp(vU.y,0.,1.),2.5)*.3,1.); }' });
   const beam = new THREE.Group(); beam.userData.live = true; beam.position.y = 13.7; g.add(beam); for (const s of [-1, 1]) { const q = new THREE.CylinderGeometry(.4, 4.5, 45, 24, 1, true); q.translate(0, -22.5, 0); q.rotateZ(s * Math.PI / 2); beam.add(new THREE.Mesh(q, bm)); }
   ctx.anims.push(t => { beam.rotation.y = t * .5; }); ctx.collide(PHARE.x, PHARE.z, 4);
 }

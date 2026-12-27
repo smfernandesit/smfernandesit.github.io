@@ -179,7 +179,7 @@ const GLSL_NOISE = `
   float fbm(vec2 p){ return vnoise(p)*.55 + vnoise(p*2.1+3.)*.3 + vnoise(p*4.3+8.)*.15; }`;
 const GLSL_SKY = `
   uniform vec3 uTop, uMid, uLow, uSun;
-  vec3 sky(vec3 d){ float h = max(d.y, 0.); float s = max(dot(d,uSun),0.);
+  vec3 sky(vec3 d){ float h = max(d.y, 0.); float s = clamp(dot(d,uSun),0.,1.);
     vec3 warm = mix(uLow, vec3(1.,.68,.40), pow(max(dot(normalize(d.xz+1e-4), normalize(uSun.xz)),0.),3.)*.75);
     vec3 c = mix(warm, uMid, smoothstep(0.,.22,h)); c = mix(c, uTop, smoothstep(.12,.75,h));
     return c + vec3(1.,.62,.28)*pow(s,14.)*.32 + vec3(1.,.8,.5)*pow(s,160.)*.6; }`;
@@ -211,14 +211,14 @@ export function makeSea(scene, relief) {
       void main(){
         vec2 uv = ${UV('vW.xz')}; float inside = step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
         float depth = mix(7., -texture2D(uRelief, uv).r, inside);
-        vec3 V = cameraPosition - vW; float dist = length(V); V /= dist;
+        vec3 V = cameraPosition - vW; float dist = max(length(V),.001); V /= dist;
         float e = .25 + dist*.004, w0 = wave(vW.xz); float k = 1.5/(1.+dist*.012);
         vec3 N = normalize(vec3((w0-wave(vW.xz+vec2(e,0.)))/e*k*.55, 1., (w0-wave(vW.xz+vec2(0.,e)))/e*k*.55));
-        float fr = .03 + .97*pow(1.-max(dot(N,V),0.),5.); vec3 R = reflect(-V,N); R.y = abs(R.y);
+        float fr = .03 + .97*pow(1.-clamp(dot(N,V),0.,1.),5.); vec3 R = reflect(-V,N); R.y = abs(R.y);
         vec3 body = mix(vec3(.16,.62,.56), vec3(.03,.36,.46), smoothstep(.3,3.,depth)); body = mix(body, vec3(.012,.14,.28), smoothstep(2.5,7.,depth));
         body += vec3(.02,.10,.09)*w0;
         vec3 c = mix(body, sky(R)*.92, clamp(fr,0.,.85));
-        float sp = pow(max(dot(R,uSun),0.), 240.); c += vec3(1.,.74,.42)*sp*5.;
+        float sp = pow(clamp(dot(R,uSun),0.,1.), 240.); c += vec3(1.,.74,.42)*sp*5.;
         float sh = depth + (w0-.5)*.5; float line = sin(sh*5.2 + uTime*1.25);
         float foam = smoothstep(.34,.0,sh) + smoothstep(.72,.97,line)*smoothstep(1.7,.25,sh)*smoothstep(.38,.6,vnoise(vW.xz*1.1+uTime*.12)+.12);
         c = mix(c, vec3(1.,.96,.90), clamp(foam,0.,1.)*.86);
