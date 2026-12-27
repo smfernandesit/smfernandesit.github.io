@@ -4,8 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La ville de Samuel</title>
-<meta name="claude:search" content="Un jeu de conduite en 3D dans le navigateur : on explore en voiture une ville au bord de la mer, au soleil couchant. Six quartiers racontent un CV interactif : sport, parcours, projets, passions et contact. On y marque des buts, on fait un tour chronométré, on renverse un échiquier géant et on cherche sept boules de cristal.">
-<meta name="robots" content="noindex">
+<meta name="description" content="Le CV interactif de Samuel Fernandes : une ville en 3D à visiter en voiture.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="La ville de Samuel">
+<meta property="og:description" content="Mon CV, à visiter en voiture : six quartiers au bord de la mer, 30 étapes à découvrir.">
+<meta property="og:url" content="https://smfernandesit.github.io/ville/">
+<meta property="og:image" content="https://smfernandesit.github.io/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://smfernandesit.github.io/ville/">
 <meta name="theme-color" content="#f0b98a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -45,6 +51,10 @@ h1 { font: 700 clamp(44px, 7vw, 76px)/.98 "Space Grotesk", sans-serif; margin: 0
 #fail { display: none; position: fixed; inset: 0; place-items: center; text-align: center; padding: 24px; background: var(--cream); font-size: 18px; } .fail #fail { display: grid; }
 @media (pointer: coarse) { #pad { display: block; } #help { display: none; } #mini { bottom: auto; top: calc(var(--t) + 58px); width: 92px; height: 92px; border-width: 3px; } #chrono { top: calc(var(--t) + 58px); font-size: 20px; } #card { bottom: auto; top: calc(var(--t) + 60px); padding: 14px 16px; width: min(370px, calc(100vw - 140px)); } #lieux button { padding: 0 9px; font-size: 12px; min-height: 36px; } #card-icon { float: left; margin-right: 12px; } #card h2 { font-size: 19px; margin: 3px 0 6px; } #card p { font-size: 14.5px; clear: both; } #score { gap: 12px; padding: 10px 14px; } #toast { top: auto; bottom: calc(var(--b) + 160px); font-size: 17px; width: max-content; } }
 @media (max-width: 480px) { #score i { display: none; } #score { gap: 9px; padding: 10px 12px; } #menu { gap: 6px; } #score b { font-size: 14px; margin: 0; white-space: nowrap; } #score b::before { content: attr(data-i) " "; font-size: 14px; } #menu button { padding: 0; min-width: 40px; } }
+#menu a { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--cream); color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; box-shadow: 0 8px 24px rgba(60,25,10,.22); }
+#intro .cv { display: inline-block; margin-left: 18px; padding: 10px 0; color: #fff; font-weight: 600; } #feuille .cv { position: absolute; left: 14px; bottom: 14px; padding: 11px 16px; border-radius: 12px; background: var(--cream); color: var(--ink); font-weight: 600; font-size: 14px; text-decoration: none; } #fail a { color: var(--sea); font-weight: 600; }
+@media (max-width: 760px) { #menu a { display: none; } }
+@media (max-width: 480px) { #intro .cv { display: block; margin: 12px 0 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -54,20 +64,21 @@ h1 { font: 700 clamp(44px, 7vw, 76px)/.98 "Space Grotesk", sans-serif; margin: 0
   <h1 data-en="Samuel’s city">La ville de Samuel</h1>
   <p data-en="My CV, by car: six districts by the sea, 30 stops to discover, a lap to race and seven Dragon Balls to find.">Mon CV, à visiter en voiture : six quartiers au bord de la mer, 30 étapes à découvrir, un chrono à battre et sept boules de cristal à trouver.</p>
   <button type="button" id="go" disabled data-en="Building the city…">Construction de la ville…</button>
+  <a class="cv" href="../" data-en="Read the text version">Lire la version texte</a>
   <div id="load"><div id="bar"></div></div>
 </section>
 <div id="score" class="hud"><span><i data-en="Stops">Étapes</i><b id="count" data-i="📍">0/30</b></span><span><i data-en="Goals">Buts</i><b id="goals" data-i="⚽">0</b></span><span><i data-en="Dragon Balls">Boules de cristal</i><b id="balls" data-i="🐉">0/7</b></span></div>
-<div id="menu" class="hud"><button type="button" id="lang" aria-label="Français / English">EN</button><button type="button" id="mute" aria-pressed="false" aria-label="Couper le son" data-en-label="Mute">🔊</button><button type="button" id="reset" aria-label="Replacer la voiture" data-en-label="Reset the car">↺</button></div>
+<div id="menu" class="hud"><a href="../" data-en="📄 CV">📄 CV</a><button type="button" id="lang" aria-label="Français / English">EN</button><button type="button" id="mute" aria-pressed="false" aria-label="Couper le son" data-en-label="Mute">🔊</button><button type="button" id="reset" aria-label="Replacer la voiture" data-en-label="Reset the car">↺</button></div>
 <canvas id="mini" class="hud" role="button" aria-label="Ouvrir la carte" data-en-label="Open the map"></canvas>
 <div id="chrono"></div>
-<div id="plan"><div id="feuille"><canvas id="grande"></canvas><div id="lieux"></div><button type="button" id="fermer" data-en="Close">Fermer</button></div></div>
+<div id="plan"><div id="feuille"><canvas id="grande"></canvas><div id="lieux"></div><a class="cv" href="../" data-en="📄 Text version">📄 Version texte</a><button type="button" id="fermer" data-en="Close">Fermer</button></div></div>
 <div id="help" class="hud" data-en="&lt;b&gt;WASD&lt;/b&gt; or &lt;b&gt;arrows&lt;/b&gt; to drive · &lt;b&gt;Shift&lt;/b&gt; turbo · &lt;b&gt;Space&lt;/b&gt; handbrake · &lt;b&gt;C&lt;/b&gt; map · &lt;b&gt;R&lt;/b&gt; reset · mouse to look around"><b>ZQSD</b> ou <b>flèches</b> pour conduire · <b>Maj</b> turbo · <b>Espace</b> frein à main · <b>C</b> carte · <b>R</b> replacer · souris pour regarder</div>
 <div id="pad" class="hud"><div id="stick" aria-label="Direction"><div id="knob"></div></div><button type="button" class="act" id="brake" data-en="Brake">Frein</button><button type="button" class="act" id="boost">Turbo</button></div>
 <aside id="card" aria-live="polite"><div id="card-icon"></div><h2 id="card-title"></h2><p id="card-text"></p><div id="card-links"></div></aside>
 <div id="toast" role="status"></div>
-<div id="fail" data-en="The 3D scene could not start on this device. Try an up-to-date browser.">La 3D n’a pas pu démarrer sur cet appareil. Essaie avec un navigateur à jour.</div>
+<div id="fail"><p><span data-en="The 3D scene could not start on this device.">La 3D n’a pas pu démarrer sur cet appareil.</span><br><a href="../" data-en="Read the text version of my CV">Lire mon CV en version texte</a></p></div>
 <script>try { if ((/[?&]lang=(en|fr)/.exec(location.search) || [0, localStorage.getItem("sf-lang")])[1] === "en") { document.documentElement.lang = "en"; document.querySelectorAll("[data-en]").forEach(e => { e.innerHTML = e.dataset.en; }); document.querySelectorAll("[data-en-label]").forEach(e => e.setAttribute("aria-label", e.dataset.enLabel)); } } catch (e) {}</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
-<script type="module" src="jeu.js"></script>
+<script type="module" src="jeu.js" onerror="document.body.classList.add('fail')"></script>
 </body>
 </html>

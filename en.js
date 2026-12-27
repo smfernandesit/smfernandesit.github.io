@@ -481,8 +481,8 @@ window.SF_EN = {
     "Private code",
   "Ce site":
     "This site",
-  "Mon portfolio en Three.js : une maquette 3D qu'on explore, données en direct (OM, échecs) et beaucoup trop de mots-clés.":
-    "My portfolio in Three.js: a 3D city to explore, live data (OM, chess) and far too many keywords.",
+  "Mon portfolio en Three.js : une ville en 3D qu'on visite en voiture, données en direct (OM, échecs) et beaucoup trop de mots-clés.":
+    "My portfolio in Three.js: a 3D city you visit by car, live data (OM, chess) and far too many keywords.",
   "Sur le <span class=\"grad\">terrain</span>":
     "On the <span class=\"grad\">field</span>",
   "Le sport m'accompagne depuis toujours : du collectif, de l'endurance, et aujourd'hui le combat.":
@@ -665,8 +665,8 @@ window.SF_EN = {
     "A cloud opportunity, a project, or a chat about digital sovereignty? Write to me. An email will do, no need to send a raven. 🐦‍⬛",
   "© 2026 Samuel Fernandes — fait avec Three.js et une bonne dose de ki 🐉":
     "© 2026 Samuel Fernandes — made with Three.js and a good dose of ki 🐉",
-  "<button type=\"button\" id=\"egg-btn\" aria-label=\"Entrer un mot magique\">🥚</button> Easter eggs trouvés : <span id=\"egg-count\">0</span>/16 · <span id=\"found\">🔍 Objets découverts : <b id=\"found-count\">0</b>/<b id=\"found-total\">100</b> · </span><span class=\"hint-desk\">↑ ↑ ↓ ↓ ← → ← → B A</span><span class=\"hint-touch\">swipe ↑ ↑ ↓ ↓ ← → ← → puis tap tap · touche l'œuf 🥚 pour un mot magique</span>":
-    "<button type=\"button\" id=\"egg-btn\" aria-label=\"Enter a magic word\">🥚</button> Easter eggs found: <span id=\"egg-count\">0</span>/16 · <span id=\"found\">🔍 Objects discovered: <b id=\"found-count\">0</b>/<b id=\"found-total\">100</b> · </span><span class=\"hint-desk\">↑ ↑ ↓ ↓ ← → ← → B A</span><span class=\"hint-touch\">swipe ↑ ↑ ↓ ↓ ← → ← → then tap tap · touch the egg 🥚 for a magic word</span>",
+  "<button type=\"button\" id=\"egg-btn\" aria-label=\"Entrer un mot magique\">🥚</button> Easter eggs trouvés : <span id=\"egg-count\">0</span>/16 · <span class=\"hint-desk\">↑ ↑ ↓ ↓ ← → ← → B A</span><span class=\"hint-touch\">swipe ↑ ↑ ↓ ↓ ← → ← → puis tap tap · touche l'œuf 🥚 pour un mot magique</span>":
+    "<button type=\"button\" id=\"egg-btn\" aria-label=\"Enter a magic word\">🥚</button> Easter eggs found: <span id=\"egg-count\">0</span>/16 · <span class=\"hint-desk\">↑ ↑ ↓ ↓ ← → ← → B A</span><span class=\"hint-touch\">swipe ↑ ↑ ↓ ↓ ← → ← → then tap tap · touch the egg 🥚 for a magic word</span>",
   "Un mot magique…":
     "A magic word…",
   "Fermer":
