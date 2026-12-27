@@ -19,22 +19,37 @@ const fbm = (x, y) => noise(x, y) * .55 + noise(x * 2.1, y * 2.1) * .3 + noise(x
 export const uTime = { value: 0 };
 export const uVoir = { value: new THREE.Vector4() }; // voiture à l'écran (x, y, rayon en pixels) et sa distance : le feuillage s'efface devant elle
 export const SUN = new THREE.Vector3(-.74, .4, .42).normalize();
-export const SIZE = 260; // côté du terrain, en mètres
+export const SIZE = 470, OX = 106, OZ = 5; // côté et centre du terrain, en mètres
+const UV = v => `((${v}-vec2(${OX}.,${OZ}.))/${SIZE}.+.5)`;
 const SKY = { top: new THREE.Color('#2f78c8'), mid: new THREE.Color('#86c5e8'), low: new THREE.Color('#ffdcae') };
 export const FOG = new THREE.Color('#e9d2bd');
 
-// ---------- Relief : une presqu'île, plage au sud, calanques au nord ----------
+// ---------- Le plan de la ville : une île, six quartiers autour d'une place ----------
 export const STADE = { x: 0, z: -28, a: 24.5, b: 17.5, A: 36, B: 29 };
 export const PHARE = { x: 82, z: 34 };
+export const PLACE = { x: 165, z: -5 };
+// x, z : centre du quartier ; ry : orientation (le devant regarde le boulevard)
+export const ZONES = { moi: { x: 160, z: -90, ry: 0 }, perso: { x: 248, z: -60, ry: -.99 }, projets: { x: 262, z: 20, ry: -1.83 }, contact: { x: 228, z: 94, ry: Math.PI }, pro: { x: 132, z: 90, ry: 2.83 } };
+export const PISTE = { x0: 160, x1: 306, z: 131, w: 15 };
+export const place = (id, lx, lz) => { const q = ZONES[id], s = Math.sin(q.ry), c = Math.cos(q.ry); return [q.x + lx * c + lz * s, q.z - lx * s + lz * c]; }; // repère du quartier → monde
+
+// ---------- Relief : plage au sud, calanques au nord ----------
+const TERRES = [[98, -18, 36], [165, -5, 74], [160, -98, 60], [250, -64, 50], [266, 20, 46], [236, 114, 46], [288, 120, 36], [182, 118, 40], [128, 92, 40], [220, 60, 27]];
+const PLATS = [[165, -5, 62], [160, -88, 34], [248, -60, 33], [262, 20, 34], [228, 92, 34], [132, 90, 33], [218, 62, 14], [98, -10, 13], [78, -2, 9]];
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 export function height(x, z) {
   const d = Math.hypot(x, z), ux = x / (d + .01), uz = z / (d + .01);
   const coast = 92 + (fbm(ux * 2.2 + 9, uz * 2.2 + 4) - .5) * 26 - smooth(.3, 1, uz) * 8;
-  const beach = mix(9, 24, smooth(.1, .8, uz));
-  let h = mix(-7, 2, smooth(coast + 14, coast - beach, d));
-  h += (fbm(x * .035, z * .035) - .5) * 1.5 * smooth(coast - 8, coast - 34, d) * smooth(38, 52, Math.hypot(x * .85, z + 28));
+  let sd = d - coast; // distance au rivage, négative à terre
+  if (x > 40) { let b = 1e3; for (const [a, c, r] of TERRES) b = smin(b, Math.hypot(x - a, z - c) - r, 14); sd = smin(sd, b + (noise(x * .05, z * .05) - .5) * 9, 16); }
+  if (sd > 14) return -7;
+  let flat = 1; if (x > 55) { for (const [a, c, r] of PLATS) flat = Math.min(flat, smooth(r, r + 13, Math.hypot(x - a, z - c))); flat = Math.min(flat, smooth(11, 22, Math.hypot(Math.max(PISTE.x0 - x, 0, x - PISTE.x1), z - PISTE.z))); }
+  const beach = mix(9, 24, smooth(.1, .8, uz)) * mix(.4, 1, smooth(130, 95, x));
+  let h = mix(-7, 2, smooth(14, -beach, sd));
+  h += (fbm(x * .035, z * .035) - .5) * 1.5 * smooth(-8, -34, sd) * smooth(38, 52, Math.hypot(x * .85, z + 28)) * flat;
   const north = smooth(.12, .6, -uz + Math.abs(ux) * .12) * smooth(60, 80, d) * smooth(coast + 13, coast - 6, d);
-  const v = noise(x * .04 + 3, z * .04) * 2 - 1, ridge = 1 - Math.sqrt(v * v + .03);
-  h += north * (5 + ridge * ridge * 25 + fbm(x * .11, z * .11) * 10 + noise(x * .3, z * .3) * 1.6);
+  const east = x > 90 ? Math.max(smooth(-112, -134, z), smooth(-86, -100, z) * smooth(-18, -8, sd)) * smooth(9, -5, sd) * smooth(92, 120, x) : 0;
+  if (north + east > 0) { const v = noise(x * .04 + 3, z * .04) * 2 - 1, ridge = 1 - Math.sqrt(v * v + .03); h += Math.max(north, east) * flat * (5 + ridge * ridge * 25 + fbm(x * .11, z * .11) * 10 + noise(x * .3, z * .3) * 1.6); }
   h += smooth(13, 5, Math.hypot(x - PHARE.x, z - PHARE.z)) * (5.5 - Math.max(0, h));
   return h;
 }
@@ -45,8 +60,10 @@ export function normalAt(x, z, e = .6) {
 // ---------- Routes : dessinées sur un canvas lu par le terrain ----------
 export const ROUTE = [[0, 9], [22, 13], [44, 9], [58, 22], [54, 42], [32, 53], [6, 54], [-22, 53], [-48, 46], [-58, 28], [-46, 11], [-22, 13]];
 export const routeCurve = new THREE.CatmullRomCurve3(ROUTE.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
-const MAP = 1024;
-const px = v => (v / SIZE + .5) * MAP;
+const curve = p => new THREE.CatmullRomCurve3(p.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+export const BOULEVARD = curve([[112, -10], [122, -42], [150, -62], [185, -64], [212, -46], [226, -14], [226, 20], [212, 50], [182, 62], [150, 58], [122, 38]]);
+const MAP = 1536;
+const px = v => ((v - OX) / SIZE + .5) * MAP, pz = v => ((v - OZ) / SIZE + .5) * MAP;
 function paint(draw, blur) {
   const c = document.createElement('canvas'); c.width = c.height = MAP;
   const g = c.getContext('2d', { willReadFrequently: true });
@@ -63,41 +80,62 @@ function paint(draw, blur) {
   return a;
 }
 const M = SIZE / MAP; // mètres par pixel
-const trace = (g, pts) => { g.beginPath(); pts.forEach(p => g.lineTo(px(p.x), px(p.z))); };
-const loop = routeCurve.getSpacedPoints(400);
+const trace = (g, pts) => { g.beginPath(); pts.forEach(p => g.lineTo(px(p.x), pz(p.z))); };
+const loop = routeCurve.getSpacedPoints(400), boul = BOULEVARD.getSpacedPoints(500);
+const AXES = [[[44, 9], [58, 7], [76, -1], [96, -11], [112, -10], [148, -6]], [[165, -22], [165, -63]], [[165, 12], [165, 60]], [[182, -5], [227, -3]]]; // liaison avec le Sport, puis les rues de la place
+const rue = (g, w) => { g.lineWidth = w / M; trace(g, boul); g.closePath(); g.stroke(); for (const a of AXES) { g.beginPath(); a.forEach(([x, z]) => g.lineTo(px(x), pz(z))); g.stroke(); } g.beginPath(); g.arc(px(PLACE.x), pz(PLACE.z), 17 / M, 0, 7); g.stroke(); };
+const strip = (g, id, w, p) => { g.lineWidth = w / M; g.beginPath(); p.forEach(q => { const [x, z] = place(id, ...q); g.lineTo(px(x), pz(z)); }); g.stroke(); };
+const rond = (g, id, x, z, r) => { const [a, b] = place(id, x, z); g.beginPath(); g.arc(px(a), pz(b), r / M, 0, 7); g.fill(); };
 const road = paint(g => {
   g.lineWidth = 7 / M; trace(g, loop); g.closePath(); g.stroke();
-  g.beginPath(); g.moveTo(px(0), px(9)); g.lineTo(px(0), px(-9)); g.stroke();
+  g.lineWidth = 7 / M; g.beginPath(); g.moveTo(px(0), pz(9)); g.lineTo(px(0), pz(-9)); g.stroke();
+  rue(g, 7.4);
+  g.lineCap = 'butt'; g.lineWidth = PISTE.w / M; g.beginPath(); g.moveTo(px(PISTE.x0), pz(PISTE.z)); g.lineTo(px(PISTE.x1), pz(PISTE.z)); g.stroke();
+  g.lineWidth = 9 / M; for (const x of [200, 256]) { g.beginPath(); g.moveTo(px(x), pz(104)); g.lineTo(px(x), pz(128)); g.stroke(); }
 }, 3);
+// Dallage : trottoirs, place, parvis des quartiers
+const pave = paint(g => {
+  rue(g, 12.5); g.beginPath(); g.arc(px(PLACE.x), pz(PLACE.z), 23 / M, 0, 7); g.fill();
+  for (const id of ['perso', 'projets', 'pro']) { rond(g, id, 0, 0, 17); strip(g, id, 9, [[0, 0], [0, 36]]); }
+  strip(g, 'moi', 6, [[0, -5], [0, 30]]); strip(g, 'moi', 6, [[-5, -5.6], [5, -5.6]]); rond(g, 'moi', 27, -6, 8); strip(g, 'moi', 4, [[0, 12], [16, 8], [27, -6]]);
+  strip(g, 'projets', 7, [[-22, 12], [22, 12]]); strip(g, 'perso', 7, [[-20, 6], [0, 0], [22, 2]]); strip(g, 'pro', 7, [[-22, -4], [22, -4]]); rond(g, 'perso', 24, 5, 11);
+  g.beginPath(); g.rect(px(192), pz(76), 72 / M, 34 / M); g.fill(); strip(g, 'contact', 9, [[0, 10], [0, 28], [16, 42]]);
+}, 1);
 const sand = paint(g => {
   g.lineWidth = 3.4 / M;
-  for (const p of [[[7, 54], [9, 64], [6, 76]], [[-57, 28], [-66, 27], [-70, 24]], [[58, 26], [68, 31], [78, 34]], [[50, 13], [58, 4], [66, -6]], [[-2, 13], [-3, 26], [2, 40], [6, 52]]]) { g.beginPath(); p.forEach(([x, z]) => g.lineTo(px(x), px(z))); g.stroke(); }
-  g.beginPath(); g.ellipse(px(-70), px(20), 11 / M, 10 / M, 0, 0, 7); g.fill();
-  g.beginPath(); g.ellipse(px(0), px(-28), 40 / M, 33 / M, 0, 0, 7); g.fill();
+  for (const p of [[[7, 54], [9, 64], [6, 76]], [[-57, 28], [-66, 27], [-70, 24]], [[58, 26], [68, 31], [78, 34]], [[60, 7], [64, 0], [66, -8]], [[-2, 13], [-3, 26], [2, 40], [6, 52]]]) { g.beginPath(); p.forEach(([x, z]) => g.lineTo(px(x), pz(z))); g.stroke(); }
+  g.beginPath(); g.ellipse(px(-70), pz(20), 11 / M, 10 / M, 0, 0, 7); g.fill();
+  g.beginPath(); g.ellipse(px(0), pz(-28), 40 / M, 33 / M, 0, 0, 7); g.fill();
 }, 5);
-const lines = paint(g => { g.lineWidth = .28 / M; g.setLineDash([2 / M, 2.2 / M]); g.lineCap = 'butt'; trace(g, loop); g.stroke(); }, 0);
-const at = (a, x, z) => { const i = clamp(Math.round(px(x)), 0, MAP - 1), j = clamp(Math.round(px(z)), 0, MAP - 1); return a[j * MAP + i]; };
+const lines = paint(g => { g.lineWidth = .28 / M; g.setLineDash([2 / M, 2.2 / M]); g.lineCap = 'butt'; trace(g, loop); g.stroke(); rue(g, .28);
+  g.setLineDash([]); g.globalCompositeOperation = 'destination-out'; for (const [x, z, r] of [[112, -10, 6], [165, -63, 6], [165, 60, 6], [226, -3, 6], [44, 9, 6], [148, -5, 5], [165, -22, 5], [165, 12, 5], [182, -5, 5]]) { g.beginPath(); g.arc(px(x), pz(z), r / M, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'source-over'; const X = (x, z, w, h) => g.fillRect(px(x), pz(z), w / M, h / M);
+  for (const x of [165, 296]) for (let i = 0; i < 6; i++) X(x, PISTE.z - 6 + i * 2.2, 6, 1.1); for (let x = 178; x < 290; x += 9) X(x, PISTE.z - .3, 5, .7);
+  for (const [x, z, a] of [[112, -10, 0], [165, -63, 1], [165, 60, 1], [226, -3, 0]]) for (let i = -3; i < 4; i++) { const s = x > 200 || z > 40 ? -7 : 7; a ? X(x + i * 1 - .27, z + s, .55, 2.2) : X(x + s, z + i * 1 - .27, 2.2, .55); }
+}, 0);
+const at = (a, x, z) => { const i = clamp(Math.round(px(x)), 0, MAP - 1), j = clamp(Math.round(pz(z)), 0, MAP - 1); return a[j * MAP + i]; };
 export const isRoad = (x, z) => at(road, x, z) > .4;
-export const isPath = (x, z) => at(sand, x, z) > .35;
+export const isPath = (x, z) => at(sand, x, z) > .35 || at(pave, x, z) > .3;
 
 export function makeTerrain(scene, low) {
   const data = new Uint8Array(MAP * MAP * 4);
-  for (let i = 0; i < road.length; i++) { data[i * 4] = road[i] * 255; data[i * 4 + 1] = sand[i] * 255; data[i * 4 + 2] = lines[i] * 255; data[i * 4 + 3] = 255; }
+  for (let i = 0; i < road.length; i++) { data[i * 4] = road[i] * 255; data[i * 4 + 1] = sand[i] * 255; data[i * 4 + 2] = lines[i] * 255; data[i * 4 + 3] = pave[i] * 255; }
   const splat = new THREE.DataTexture(data, MAP, MAP); splat.magFilter = THREE.LinearFilter; splat.minFilter = THREE.LinearMipmapLinearFilter; splat.generateMipmaps = true; splat.anisotropy = 8; splat.needsUpdate = true;
 
   // Carte de relief partagée par la mer (profondeur) et par l'herbe (hauteur, densité)
-  const H = 512, field = new Uint16Array(H * H * 4), half = THREE.DataUtils.toHalfFloat;
+  const H = 768, W = H + 1, hs = new Float32Array(W * W), field = new Uint16Array(H * H * 4), half = THREE.DataUtils.toHalfFloat, cell = SIZE / H;
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) hs[j * W + i] = height((i + .5) * cell - SIZE / 2 + OX, (j + .5) * cell - SIZE / 2 + OZ);
   for (let j = 0; j < H; j++) for (let i = 0; i < H; i++) {
-    const x = ((i + .5) / H - .5) * SIZE, z = ((j + .5) / H - .5) * SIZE, h = height(x, z);
-    const steep = Math.abs(height(x + 1, z) - h) + Math.abs(height(x, z + 1) - h);
-    const grass = smooth(1.35, 1.9, h + (noise(x * .2, z * .2) - .5) * .4) * smooth(.75, .4, steep) * (1 - smooth(.04, .3, at(road, x, z))) * (1 - smooth(.1, .5, at(sand, x, z)));
-    const k = (j * H + i) * 4; field[k] = half(h); field[k + 1] = half(grass); field[k + 2] = half(fbm(x * .05 + 20, z * .05)); field[k + 3] = half(1);
+    const x = (i + .5) * cell - SIZE / 2 + OX, z = (j + .5) * cell - SIZE / 2 + OZ, h = hs[j * W + i], steep = (Math.abs(hs[j * W + i + 1] - h) + Math.abs(hs[(j + 1) * W + i] - h)) / cell, k = (j * H + i) * 4;
+    const grass = h < 1 ? 0 : smooth(1.35, 1.9, h + (noise(x * .2, z * .2) - .5) * .4) * smooth(.75, .4, steep) * (1 - smooth(.04, .3, at(road, x, z))) * (1 - smooth(.1, .5, at(sand, x, z))) * (1 - smooth(.1, .4, at(pave, x, z)));
+    field[k] = half(h); field[k + 1] = half(grass); field[k + 2] = h < -6 ? 0 : half(fbm(x * .05 + 20, z * .05)); field[k + 3] = half(1);
   }
   const relief = new THREE.DataTexture(field, H, H, THREE.RGBAFormat, THREE.HalfFloatType); relief.magFilter = relief.minFilter = THREE.LinearFilter; relief.needsUpdate = true;
 
-  const seg = low ? 180 : 260, geo = new THREE.PlaneGeometry(SIZE, SIZE, seg, seg); geo.rotateX(-Math.PI / 2);
+  const seg = low ? 260 : 400, geo = new THREE.PlaneGeometry(SIZE, SIZE, seg, seg); geo.rotateX(-Math.PI / 2); geo.translate(OX, 0, OZ);
   const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
   geo.computeVertexNormals();
+  { const idx = geo.index.array, keep = []; for (let i = 0; i < idx.length; i += 3) if (Math.max(p.getY(idx[i]), p.getY(idx[i + 1]), p.getY(idx[i + 2])) > -6.5) keep.push(idx[i], idx[i + 1], idx[i + 2]); geo.setIndex(keep); } // le fond marin plat ne se voit pas
   const mat = new THREE.MeshStandardMaterial({ roughness: .95, envMapIntensity: .35 });
   mat.onBeforeCompile = s => {
     s.uniforms.uSplat = { value: splat }; s.uniforms.uRelief = { value: relief }; s.uniforms.uTime = uTime;
@@ -105,7 +143,7 @@ export function makeTerrain(scene, low) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vW; varying vec3 vN; uniform sampler2D uSplat; uniform sampler2D uRelief; uniform float uTime;
       ${GLSL_NOISE}`).replace('#include <color_fragment>', `
-      vec2 uv0 = vW.xz / ${SIZE.toFixed(1)} + .5; vec4 sp = texture2D(uSplat, uv0); vec4 rf = texture2D(uRelief, uv0);
+      vec2 uv0 = ${UV('vW.xz')}; vec4 sp = texture2D(uSplat, uv0); vec4 rf = texture2D(uRelief, uv0);
       float n1 = fbm(vW.xz * .35), n2 = vnoise(vW.xz * 2.7), n3 = vnoise(vW.xz * 9.);
       vec3 grass = mix(vec3(.17,.26,.045), vec3(.45,.40,.10), smoothstep(.36,.66, rf.b + (n1-.5)*.25)) * (.82 + n2*.3);
       vec3 beach = mix(vec3(.80,.62,.38), vec3(.92,.77,.54), n1) * (.93 + n3*.12);
@@ -121,15 +159,17 @@ export function makeTerrain(scene, low) {
       col = mix(col, rock, smoothstep(.13,.3, steep + (n1-.5)*.12));
       col = mix(col, vec3(.16,.22,.07)*(.7+n2*.6), bush);
       col = mix(col, dirt, smoothstep(.3,.6, sp.g + (n2-.5)*.3) * (1.-smoothstep(.2,.35,steep)));
-      float edge = sp.r + (n2-.5)*.1;
-      col = mix(col, dirt*.92, smoothstep(.12,.34, edge));
+      float edge = sp.r + (n2-.5)*.1, pv = smoothstep(.4,.6, sp.a);
+      col = mix(col, dirt*.92, smoothstep(.12,.34, edge)*(1.-pv));
+      { vec2 q = vW.xz*vec2(.62,1.24); q.x += step(1.,mod(q.y,2.))*.5; vec2 c = fract(q); float j = smoothstep(.0,.05,c.x)*smoothstep(1.,.95,c.x)*smoothstep(0.,.09,c.y)*smoothstep(1.,.91,c.y); float fade = smoothstep(75.,25.,distance(cameraPosition,vW));
+        vec3 dal = mix(vec3(.66,.56,.44), vec3(.80,.71,.58), h21(floor(q))*.7*fade + n1*.45) * mix(1., mix(.68,1.,j), fade) * (.93+n3*.1); col = mix(col, dal, pv); }
       vec3 tar = vec3(.235,.20,.17) * (.86 + n3*.2 + n1*.16);
       float rd = smoothstep(.42,.5, sp.r + (n3-.5)*.05);
       col = mix(col, tar, rd); col = mix(col, vec3(.95,.86,.70), rd * smoothstep(.35,.6,sp.b) * (.7+n2*.3));
       col = mix(col, vec3(.16,.27,.24), smoothstep(0.,-3.,vW.y)*.6);
       diffuseColor.rgb = col;`);
   };
-  const m = new THREE.Mesh(geo, mat); m.receiveShadow = m.castShadow = true; scene.add(m);
+  const m = new THREE.Mesh(geo, mat); m.receiveShadow = m.castShadow = true; m.userData.live = true; scene.add(m);
   return relief;
 }
 
@@ -159,17 +199,17 @@ export function makeSky(scene, renderer) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 24), mat); dome.frustumCulled = false; dome.renderOrder = -1;
   const tmp = new THREE.Scene(); tmp.add(dome.clone());
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(tmp, .03).texture; pm.dispose();
-  scene.add(dome); scene.fog = new THREE.Fog(FOG, 90, 520);
+  scene.add(dome); scene.fog = new THREE.Fog(FOG, 110, 620);
 }
 
 export function makeSea(scene, relief) {
-  const geo = new THREE.PlaneGeometry(1400, 1400); geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(1800, 1800); geo.rotateX(-Math.PI / 2); geo.translate(OX, 0, OZ);
   const mat = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...skyU, uRelief: { value: relief }, uFog: { value: FOG } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
     fragmentShader: `varying vec3 vW; uniform sampler2D uRelief; uniform float uTime; uniform vec3 uFog; ${GLSL_NOISE} ${GLSL_SKY}
       float wave(vec2 p){ return vnoise(p*.32+vec2(uTime*.35,uTime*.2))*.6 + vnoise(p*.85-vec2(uTime*.5,uTime*.32))*.3 + vnoise(p*2.3+vec2(uTime*.7,-uTime*.6))*.13; }
       void main(){
-        vec2 uv = vW.xz/${SIZE.toFixed(1)}+.5; float inside = step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+        vec2 uv = ${UV('vW.xz')}; float inside = step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
         float depth = mix(7., -texture2D(uRelief, uv).r, inside);
         vec3 V = cameraPosition - vW; float dist = length(V); V /= dist;
         float e = .25 + dist*.004, w0 = wave(vW.xz); float k = 1.5/(1.+dist*.012);
@@ -187,7 +227,7 @@ export function makeSea(scene, relief) {
   const m = new THREE.Mesh(geo, mat); m.renderOrder = 1; scene.add(m);
   // Les îles du Frioul, au loin
   const rock = new THREE.MeshStandardMaterial({ color: '#e2d3bc', roughness: 1, flatShading: true });
-  for (const [x, z, sx, sy, sz] of [[-230, 190, 60, 17, 24], [-150, 285, 42, 11, 18], [90, 310, 75, 20, 26], [260, 160, 50, 24, 30], [200, -200, 80, 46, 50], [-240, -120, 70, 40, 60], [20, -290, 120, 56, 50]]) {
+  for (const [x, z, sx, sy, sz] of [[-230, 190, 60, 17, 24], [-150, 285, 42, 11, 18], [90, 310, 75, 20, 26], [440, 200, 50, 24, 30], [250, -350, 90, 50, 50], [460, -130, 50, 34, 70], [-240, -120, 70, 40, 60], [20, -290, 120, 56, 50]]) {
     const g = new THREE.IcosahedronGeometry(1, 4), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const k = .7 + noise(p.getX(i) * 2.4 + x, p.getZ(i) * 2.4 + p.getY(i)) * .6; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); }
     g.computeVertexNormals(); const o = new THREE.Mesh(g, rock); o.position.set(x, -2, z); o.scale.set(sx, sy, sz); scene.add(o);
@@ -208,7 +248,7 @@ export function makeGrass(scene, relief, count) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aI; uniform sampler2D uRelief; uniform vec3 uCar; uniform vec2 uC; uniform float uTime; varying vec3 vCol; ${GLSL_NOISE}
       vec3 gPos; vec3 gNor;
-      void blade(){ vec2 b = mod(aI.xy - uC, ${R}.) + uC - ${R / 2}.; vec4 r = texture2D(uRelief, b/${SIZE.toFixed(1)}+.5);
+      void blade(){ vec2 b = mod(aI.xy - uC, ${R}.) + uC - ${R / 2}.; vec4 r = texture2D(uRelief, ${UV('b')});
         float far = 1. - smoothstep(${R * .36}, ${R * .49}, length(b-uC));
         float clump = vnoise(b*.55); float H = (.26 + aI.w*.34 + clump*.34) * smoothstep(.25,.8,r.g) * far;
         float t = position.y; vec2 dir = vec2(cos(aI.z), sin(aI.z));
@@ -221,8 +261,8 @@ export function makeGrass(scene, relief, count) {
       .replace('#include <beginnormal_vertex>', 'blade(); vec3 objectNormal = gNor;').replace('#include <begin_vertex>', 'vec3 transformed = gPos;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCol;').replace('#include <color_fragment>', 'diffuseColor.rgb = vCol;').replace('#include <normal_fragment_begin>', FLAT_N);
   };
-  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; scene.add(m);
-  return (car, cam) => { uCar.value.copy(car); uC.value.set(car.x + cam.x * R * .24, car.z + cam.z * R * .24); };
+  const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.userData.live = true; m.receiveShadow = true; scene.add(m);
+  return (car, cam, moins) => { uCar.value.copy(car); uC.value.set(car.x + cam.x * R * .24, car.z + cam.z * R * .24); if (moins) geo.instanceCount = count >> 1; };
 }
 const FLAT_N = 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;';
 
@@ -280,7 +320,14 @@ const branch = (pts, r0, r1, col, col2) => {
   return tint(g, col, col2);
 };
 
+function palmes() {
+  const P = [], N = [], U = [], C = [], I = [], a = new THREE.Color('#1d5a2a'), b = new THREE.Color('#9cc24a'), c = new THREE.Color(), tri = (...v) => { const n = P.length / 3; for (const [x, y, z, k] of v) { P.push(x, y, z); const l = Math.hypot(x, z) + .01; N.push(x / l * .45, .85, z / l * .45); U.push(.5, .5); c.lerpColors(a, b, clamp(k)); C.push(c.r, c.g, c.b); } I.push(n, n + 1, n + 2); };
+  for (let f = 0; f < 17; f++) { const an = f * 2.4, up = f < 6 ? 1.5 : rr(-.1, .9), len = rr(2.7, 3.4), at = t => [Math.cos(an) * t * len, 8 + up * t * 1.2 - t * t * (1.9 + up * .5), Math.sin(an) * t * len], sx = -Math.sin(an), sz = Math.cos(an);
+    for (let i = 0; i < 13; i++) { const t = .08 + i / 13.5 * .92, p = at(t), q = at(t + .075), w = Math.sin(Math.min(1, t * 1.25 + .1) * Math.PI) * .75 + .12, e = at(Math.min(1.1, t + .16)); for (const s of [-1, 1]) tri([...p, .25 + t * .3], [...q, .3 + t * .4], [e[0] + sx * s * w, e[1] - w * .5, e[2] + sz * s * w, .55 + t * .5]); } }
+  const g = new THREE.BufferGeometry(); for (const [n, v, k] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); g.setIndex(I); return g;
+}
 const KINDS = {
+  palmier: () => ({ leaf: palmes(), wood: branch([[0, -.5, 0], [.12, 2.5, 0], [-.05, 5.4, 0], [0, 8.05, 0]], .3, .2, '#6a4e35', '#a58460') }),
   pin: () => ({ leaf: leaves([[0, 8.6, 0, 3.6, 1.15, 3.3, 170], [2.3, 7.9, .9, 2.1, .8, 1.9, 75], [-2.3, 8, -.7, 2.2, .85, 2, 80], [.4, 9.3, -.6, 2.2, .8, 2.1, 70], [-.6, 7.9, 2.3, 1.7, .7, 1.7, 55]], .62, '#123a1c', '#7fb03c'),
     wood: mergeGeometries([branch([[0, -.5, 0], [.35, 2.5, .1], [.1, 5, 0], [.2, 7.9, 0]], .42, .2, '#6b4028', '#a5653a'), branch([[.12, 5, 0], [1, 6.4, .4], [2.2, 7.6, .8]], .2, .1, '#a5653a'), branch([[.1, 5.4, 0], [-.9, 6.8, -.3], [-2.2, 7.8, -.7]], .2, .1, '#a5653a'), branch([[.1, 5.8, 0], [-.2, 7, 1], [-.5, 7.6, 2]], .16, .08, '#a5653a')]) }),
   cypres: () => ({ leaf: leaves([[0, 1.9, 0, .95, 1.8, .95, 100], [0, 4.2, 0, .85, 2.2, .85, 110], [0, 6.6, 0, .5, 1.8, .5, 60]], .42, '#0f3220', '#4f8a3c'), wood: branch([[0, -.4, 0], [0, .5, 0], [0, 1.2, 0]], .2, .14, '#5b3a26') }),
@@ -290,14 +337,20 @@ const KINDS = {
   lavande: () => ({ leaf: leaves([[0, .38, 0, .62, .42, .62, 42]], .26, '#4b4a72', '#b59af0') }),
   laurier: () => ({ leaf: leaves([[0, .8, 0, .95, .85, .9, 46], [0, 1.05, 0, .98, .75, .95, 34]], .34, '#2c5a2a', '#ff7fa8') })
 };
+const SMALL = ['buisson', 'lavande', 'laurier'], PLANTES = [];
+export const trier = p => { for (const [m, d] of PLANTES) m.visible = m.boundingSphere.center.distanceTo(p) - m.boundingSphere.radius < d; }; // les petites plantes lointaines ne sont pas dessinées
 export function plant(scene, kind, spots, collide) {
+  spots = spots.filter(([x, z]) => !isRoad(x, z) && height(x, z) > .8);
   if (!leafMat.map) leafMat.map = leafTexture();
   const { leaf, wood } = KINDS[kind](), o = new THREE.Object3D(), c = new THREE.Color();
   for (const [geo, mat] of [[leaf, leafMat], [wood, barkMat]]) {
     if (!geo) continue;
-    const m = new THREE.InstancedMesh(geo, mat, spots.length); m.castShadow = m.receiveShadow = true;
-    spots.forEach(([x, z, s = 1, r = 0], i) => { o.position.set(x, height(x, z) - .05, z); o.rotation.set(0, r, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHSL(.13, .12, .56 + ((i * 37) % 10) / 45).multiplyScalar(1.5)); });
-    m.computeBoundingSphere(); scene.add(m);
+    const cells = new Map(); spots.forEach(q => { const k = Math.floor(q[0] / 60) + ',' + Math.floor(q[1] / 60); cells.has(k) ? cells.get(k).push(q) : cells.set(k, [q]); });
+    for (const list of cells.values()) {
+      const m = new THREE.InstancedMesh(geo, mat, list.length); m.castShadow = m.receiveShadow = true;
+      list.forEach(([x, z, s = 1, r = 0], i) => { o.position.set(x, height(x, z) - .05, z); o.rotation.set(0, r, 0); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setHSL(.13, .12, .56 + ((i * 37) % 10) / 45).multiplyScalar(1.5)); });
+      m.computeBoundingSphere(); scene.add(m); PLANTES.push([m, SMALL.includes(kind) ? 105 : 330]);
+    }
   }
   if (collide) spots.forEach(([x, z, s = 1]) => collide(x, z, .5 * s));
 }

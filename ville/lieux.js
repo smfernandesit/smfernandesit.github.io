@@ -4,16 +4,16 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rnd, rr, mix, clamp, height, uTime, STADE, PHARE, routeCurve } from './nature.js';
 
-const FONT = '"Space Grotesk", sans-serif';
+export const FONT = '"Space Grotesk", sans-serif';
 export const std = o => new THREE.MeshStandardMaterial({ roughness: .75, ...o });
 export const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 export const mesh = (g, m, x = 0, y = 0, z = 0, parent) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; parent?.add(o); return o; };
 export const box = (w, h, d, r = .06) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
-const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
-const group = (scene, x, z, ry = 0, y = height(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); return g; };
-const tube = (pts, r, n = 40) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, 8);
-const C = { blanc: '#fbf6ec', bleu: '#2ba6e0', marine: '#123a63', bois: '#8a5a37', tuile: '#c8623c', nuit: '#1a1c2b' };
-const M = { blanc: std({ color: C.blanc }), bleu: std({ color: C.bleu }), marine: std({ color: C.marine }), bois: std({ color: C.bois }), sombre: std({ color: '#33333d', roughness: .5 }), metal: std({ color: '#c9ccd2', metalness: .8, roughness: .3 }), pierre: std({ color: '#d9c9ae', roughness: .95 }), rouge: std({ color: '#d23c2a', roughness: .55 }), beton: std({ color: '#d8d0c4', roughness: .9 }) };
+export const cyl = (a, b, h, n = 16) => new THREE.CylinderGeometry(a, b, h, n);
+export const group = (scene, x, z, ry = 0, y = height(x, z)) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); return g; };
+export const tube = (pts, r, n = 40) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), n, r, 8);
+export const C = { blanc: '#fbf6ec', bleu: '#2ba6e0', marine: '#123a63', bois: '#8a5a37', tuile: '#c8623c', nuit: '#1a1c2b' };
+export const M = { blanc: std({ color: C.blanc }), bleu: std({ color: C.bleu }), marine: std({ color: C.marine }), bois: std({ color: C.bois }), sombre: std({ color: '#33333d', roughness: .5 }), metal: std({ color: '#c9ccd2', metalness: .8, roughness: .3 }), pierre: std({ color: '#d9c9ae', roughness: .95 }), rouge: std({ color: '#d23c2a', roughness: .55 }), beton: std({ color: '#d8d0c4', roughness: .9 }) };
 
 // ---------- Le stade ----------
 const sgn = Math.sign, ell = (t, a, b, n = .72) => { const c = Math.cos(t), s = Math.sin(t); return [a * sgn(c) * Math.abs(c) ** n, b * sgn(s) * Math.abs(s) ** n]; };
@@ -109,7 +109,7 @@ export function stade(scene, ctx) {
   const flags = [];
   for (let i = 0; i < 14; i++) {
     const t = (i + .5) / 14 * Math.PI * 2, [x, y, z] = roofAt(t, 0, 10); mesh(cyl(.06, .06, 4, 6), M.metal, x, y + 1.9, z, g);
-    const fg = new THREE.PlaneGeometry(2.6, 1.5, 10, 1); fg.translate(1.3, 0, 0); const f = mesh(fg, std({ color: i % 2 ? C.bleu : '#fff', side: THREE.DoubleSide }), x, y + 3.1, z, g); f.rotation.y = .4; flags.push(f);
+    const fg = new THREE.PlaneGeometry(2.6, 1.5, 10, 1); fg.translate(1.3, 0, 0); const f = mesh(fg, std({ color: i % 2 ? C.bleu : '#fff', side: THREE.DoubleSide }), x, y + 3.1, z, g); f.rotation.y = .4; f.userData.live = true; flags.push(f);
   }
   ctx.anims.push(t => flags.forEach((f, k) => { const p = f.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 2.6 - t * 6 + k) * .16 * p.getX(i)); p.needsUpdate = true; f.geometry.computeVertexNormals(); }));
   // Collisions : le bord de la pelouse, la façade, les flancs, les poteaux
@@ -129,7 +129,7 @@ function toitJaponais(w, d, h, eave) {
   for (let k = 0; k < N; k++) for (let i = 0; i < S; i++) { const p = k * (S + 1) + i; I.push(p, p + 1, p + S + 1, p + 1, p + S + 2, p + S + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); const q = g.toNonIndexed(); q.computeVertexNormals(); return q;
 }
-function judoka(belt, skin) {
+export function judoka(belt, skin) {
   const g = new THREE.Group(), gi = std({ color: '#fdfaf2', roughness: .9 });
   for (const s of [-1, 1]) { const l = mesh(new THREE.CapsuleGeometry(.17, .6, 4, 10), gi, s * .24, .45, 0, g); l.rotation.z = s * .16; const a = mesh(new THREE.CapsuleGeometry(.13, .5, 4, 10), gi, s * .5, 1.36, .24, g); a.rotation.set(-1, 0, s * .5); mesh(new THREE.SphereGeometry(.12, 12, 8), std({ color: skin }), s * .57, 1.52, .58, g); }
   mesh(new THREE.CapsuleGeometry(.33, .5, 6, 16), gi, 0, 1.22, 0, g).scale.z = .75; mesh(new THREE.TorusGeometry(.33, .065, 8, 24), std({ color: belt }), 0, .98, 0, g).rotation.x = Math.PI / 2;
@@ -152,7 +152,7 @@ export function dojo(scene, ctx) {
   // Tatami dehors, deux combattants
   const tat = canvasTex(256, 256, c => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i === 0 || j === 0 || i === 3 || j === 3) ? '#c9412f' : '#2f8f7c'; c.fillRect(i * 64 + 1, j * 64 + 1, 62, 62); } });
   mesh(box(6.4, .3, 6.4), std({ map: tat }), 8, .12, D / 2 + 6.4, g); const duo = new THREE.Group(); duo.position.set(8, .28, D / 2 + 6.4); g.add(duo);
-  const j1 = judoka('#2458d6', '#d9a077'), j2 = judoka('#7a45c9', '#8d5a3a'); j1.position.z = -.75; j2.position.z = .75; j2.rotation.y = Math.PI; duo.add(j1, j2);
+  const j1 = judoka('#2458d6', '#d9a077'), j2 = judoka('#7a45c9', '#8d5a3a'); j1.position.z = -.75; j2.position.z = .75; j2.rotation.y = Math.PI; duo.add(j1, j2); duo.userData.live = true;
   ctx.anims.push(t => { duo.rotation.y = t * .35; j1.rotation.z = Math.sin(t * 2.1) * .1; j2.rotation.z = Math.sin(t * 2.1 + .5) * .1; j1.position.y = Math.abs(Math.sin(t * 3)) * .06; });
   // Torii et lanternes
   const T = new THREE.Group(); T.position.set(0, 0, D / 2 + 8); g.add(T);
@@ -161,7 +161,7 @@ export function dojo(scene, ctx) {
   const lint = new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); s.moveTo(-4.7, .55); s.quadraticCurveTo(0, -.2, 4.7, .55); s.lineTo(4.95, 1.15); s.quadraticCurveTo(0, .4, -4.95, 1.15); return s; })(), { depth: .7, bevelSize: .05, bevelThickness: .05 });
   mesh(lint, M.rouge, 0, 5.55, -.35, T); mesh(lint, M.sombre, 0, 6.08, -.35, T).scale.set(1.03, .4, 1.1);
   const lan = std({ color: '#ff8d4d', emissive: '#ff7a2e', emissiveIntensity: 2.2 }), lans = [];
-  for (const [x, y, z] of [[-1.9, 4.05, D / 2 + 8], [1.9, 4.05, D / 2 + 8], [-5.6, 3.3, D / 2 + 1.9], [5.6, 3.3, D / 2 + 1.9]]) { const l = new THREE.Group(); l.position.set(x, y, z); g.add(l); mesh(new THREE.SphereGeometry(.36, 16, 12), lan, 0, -.35, 0, l).scale.y = 1.25; mesh(cyl(.17, .17, .1), M.sombre, 0, .1, 0, l); mesh(cyl(.17, .17, .1), M.sombre, 0, -.8, 0, l); lans.push(l); }
+  for (const [x, y, z] of [[-1.9, 4.05, D / 2 + 8], [1.9, 4.05, D / 2 + 8], [-5.6, 3.3, D / 2 + 1.9], [5.6, 3.3, D / 2 + 1.9]]) { const l = new THREE.Group(); l.position.set(x, y, z); g.add(l); mesh(new THREE.SphereGeometry(.36, 16, 12), lan, 0, -.35, 0, l).scale.y = 1.25; mesh(cyl(.17, .17, .1), M.sombre, 0, .1, 0, l); mesh(cyl(.17, .17, .1), M.sombre, 0, -.8, 0, l); l.userData.live = true; lans.push(l); }
   ctx.anims.push(t => lans.forEach((l, i) => { l.rotation.z = Math.sin(t * 1.6 + i) * .09; }));
   const lp = new THREE.PointLight('#ff9d55', 60, 18); lp.position.set(0, 3, D / 2 + 3); g.add(lp);
   const w = (x, z) => new THREE.Vector3(x, 0, z).applyMatrix4(g.matrixWorld); g.updateMatrixWorld(true);
@@ -182,7 +182,7 @@ export function phare(scene, ctx) {
   mesh(cyl(1.9, 1.5, .4, 28), M.sombre, 0, 12.6, 0, g); mesh(new THREE.TorusGeometry(1.8, .05, 6, 32), M.sombre, 0, 13.5, 0, g).rotation.x = Math.PI / 2;
   mesh(cyl(.95, .95, 1.7, 12, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.7, 1.3) }), 0, 13.7, 0, g).castShadow = false; mesh(new THREE.ConeGeometry(1.4, 1.3, 20), std({ color: '#d8402c' }), 0, 15.2, 0, g); mesh(new THREE.SphereGeometry(.2), M.metal, 0, 16, 0, g);
   const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.75,.42)*pow(vU.y,2.5)*.3,1.); }' });
-  const beam = new THREE.Group(); beam.position.y = 13.7; g.add(beam); for (const s of [-1, 1]) { const q = new THREE.CylinderGeometry(.4, 4.5, 45, 24, 1, true); q.translate(0, -22.5, 0); q.rotateZ(s * Math.PI / 2); beam.add(new THREE.Mesh(q, bm)); }
+  const beam = new THREE.Group(); beam.userData.live = true; beam.position.y = 13.7; g.add(beam); for (const s of [-1, 1]) { const q = new THREE.CylinderGeometry(.4, 4.5, 45, 24, 1, true); q.translate(0, -22.5, 0); q.rotateZ(s * Math.PI / 2); beam.add(new THREE.Mesh(q, bm)); }
   ctx.anims.push(t => { beam.rotation.y = t * .5; }); ctx.collide(PHARE.x, PHARE.z, 4);
 }
 export function cabanon(scene, ctx, x, z, ry, wall, volet, w = 5.4) {
@@ -213,9 +213,9 @@ export function plage(scene, ctx) {
   for (let i = 0; i < 3; i++) { const b = group(scene, 16.5 + i * 1.5, 61.5, 1.2), m = std({ color: ['#2ba6e0', '#ffc247', '#ea5d8c'][i], roughness: .35 }); for (const s of [-.62, .62]) mesh(new THREE.TorusGeometry(.42, .05, 8, 28), M.sombre, s, .42, 0, b); mesh(mergeGeometries([tube([[-.62, .42, 0], [-.15, 1, 0]], .035, 1), tube([[-.62, .42, 0], [0, .4, 0], [.42, .95, 0], [-.15, 1, 0], [0, .4, 0]], .04, 24), tube([[.62, .42, 0], [.42, 1.12, 0], [.58, 1.2, 0]], .035, 10)]), m, 0, 0, 0, b); mesh(box(.3, .08, .15), M.sombre, -.17, 1.08, 0, b); ctx.collide(16.5 + i * 1.5, 61.5, .5); }
   // Bouées et barques marseillaises
   const float = [];
-  for (const [x, z] of [[-14, 95], [4, 100], [22, 96]]) { const b = mesh(new THREE.SphereGeometry(1, 20, 14), std({ color: '#ff7a1f', roughness: .35 }), x, .3, z, scene); b.scale.y = 1.15; float.push(b); }
+  for (const [x, z] of [[-14, 95], [4, 100], [22, 96]]) { const b = mesh(new THREE.SphereGeometry(1, 20, 14), std({ color: '#ff7a1f', roughness: .35 }), x, .3, z, scene); b.scale.y = 1.15; b.userData.live = true; float.push(b); }
   [[-34, 90, .5, '#2f8f9c'], [40, 88, -.7, '#d8402c'], [54, 80, 1.1, '#f2b134'], [-46, 84, 2.2, '#fbf6ec']].forEach(([x, z, r, c]) => {
-    const b = new THREE.Group(); b.position.set(x, .1, z); b.rotation.y = r; scene.add(b); const q = new THREE.SphereGeometry(1, 28, 14, 0, 7, Math.PI / 2, Math.PI / 2), p = q.attributes.position;
+    const b = new THREE.Group(); b.position.set(x, .1, z); b.rotation.y = r; b.userData.live = true; scene.add(b); const q = new THREE.SphereGeometry(1, 28, 14, 0, 7, Math.PI / 2, Math.PI / 2), p = q.attributes.position;
     for (let i = 0; i < p.count; i++) { const k = p.getX(i); p.setZ(i, p.getZ(i) * (1 - k * k * .35)); p.setY(i, p.getY(i) + k * k * .55); } q.computeVertexNormals();
     mesh(q, std({ color: c, side: THREE.DoubleSide, roughness: .5 }), 0, .55, 0, b).scale.set(2.9, .95, 1.05); mesh(box(.5, .1, 1.7), M.bois, .7, .42, 0, b); mesh(box(.5, .1, 1.7), M.bois, -.8, .42, 0, b); mesh(cyl(.05, .07, 3, 8), M.bois, .2, 1.7, 0, b); float.push(b);
   });
@@ -227,12 +227,12 @@ export function rampe(scene, x, z, ry) {
   mesh(q, std({ map: tex }), 0, 0, 0, g); for (const k of [-1, 1]) mesh(box(.2, .16, 7.1), std({ color: '#d8402c' }), k * 2.25, .95, 0, g).rotation.x = -.29;
   return { x, z, ry, y: height(x, z) };
 }
-export function lampadaires(scene, ctx) {
-  const n = 16, glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 1.1) }), pole = mergeGeometries([tube([[0, -.3, 0], [0, 3.6, 0], [.35, 4.3, 0], [1.1, 4.4, 0]], .07, 16)]);
-  for (let i = 0; i < n; i++) { const u = (i + .4) / n, p = routeCurve.getPointAt(u), t = routeCurve.getTangentAt(u), s = i % 2 ? 1 : -1, x = p.x - t.z * 4.9 * s, z = p.z + t.x * 4.9 * s; if (Math.abs(x) < 6 && z < 12) continue; const g = group(scene, x, z, Math.atan2(-(p.z - z), p.x - x)); mesh(pole, M.sombre, 0, 0, 0, g); mesh(cyl(.12, .34, .24, 16), M.sombre, 1.1, 4.32, 0, g); mesh(new THREE.SphereGeometry(.17, 12, 8), glow, 1.1, 4.18, 0, g).castShadow = false; ctx.collide(x, z, .25); }
+export function lampadaires(scene, ctx, courbe = routeCurve, n = 16, ecart = 4.9) {
+  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 1.1) }), pole = mergeGeometries([tube([[0, -.3, 0], [0, 3.6, 0], [.35, 4.3, 0], [1.1, 4.4, 0]], .07, 16)]);
+  for (let i = 0; i < n; i++) { const u = (i + .4) / n, p = courbe.getPointAt(u), t = courbe.getTangentAt(u), s = i % 2 ? 1 : -1, x = p.x - t.z * ecart * s, z = p.z + t.x * ecart * s; if ((Math.abs(x) < 6 && z < 12) || ctx.entree?.(x, z)) continue; const g = group(scene, x, z, Math.atan2(-(p.z - z), p.x - x)); mesh(pole, M.sombre, 0, 0, 0, g); mesh(cyl(.12, .34, .24, 16), M.sombre, 1.1, 4.32, 0, g); mesh(new THREE.SphereGeometry(.17, 12, 8), glow, 1.1, 4.18, 0, g).castShadow = false; ctx.collide(x, z, .25); }
 }
 export function mouettes(scene, ctx) {
   const mat = std({ color: '#fffaf2', side: THREE.DoubleSide }), list = [];
-  for (let i = 0; i < 9; i++) { const g = new THREE.Group(); scene.add(g); mesh(new THREE.CapsuleGeometry(.13, .5, 3, 8), mat, 0, 0, 0, g).rotation.x = Math.PI / 2; const w = [-1, 1].map(s => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .2, s * .7, .12, .1, 0, 0, -.2, s * .7, .12, .1, s * 1.35, 0, -.25, 0, 0, -.2], 3)); q.computeVertexNormals(); return mesh(q, mat, 0, 0, 0, g); }); list.push([g, w, rr(18, 50), rr(14, 26), rnd() * 7, rr(.12, .22)]); }
-  ctx.anims.push(t => list.forEach(([g, w, r, y, p, v], i) => { const a = t * v + p; g.position.set(Math.cos(a) * r + (i % 3) * 20 - 20, y + Math.sin(t * .5 + p) * 2, 45 + Math.sin(a) * r); g.rotation.set(0, -a, -.3); const f = Math.sin(t * 5 + p) * .45 * clamp(Math.sin(t * .4 + p) + .6); w[0].rotation.z = -f; w[1].rotation.z = f; }));
+  for (let i = 0; i < 9; i++) { const g = new THREE.Group(); g.userData.live = true; scene.add(g); mesh(new THREE.CapsuleGeometry(.13, .5, 3, 8), mat, 0, 0, 0, g).rotation.x = Math.PI / 2; const w = [-1, 1].map(s => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .2, s * .7, .12, .1, 0, 0, -.2, s * .7, .12, .1, s * 1.35, 0, -.25, 0, 0, -.2], 3)); q.computeVertexNormals(); return mesh(q, mat, 0, 0, 0, g); }); list.push([g, w, rr(18, 50), rr(14, 26), rnd() * 7, rr(.12, .22)]); }
+  ctx.anims.push(t => list.forEach(([g, w, r, y, p, v], i) => { const a = t * v + p; g.position.set(Math.cos(a) * r + (i % 3) * 90 - 20, y + Math.sin(t * .5 + p) * 2, 60 + Math.sin(a) * r); g.rotation.set(0, -a, -.3); const f = Math.sin(t * 5 + p) * .45 * clamp(Math.sin(t * .4 + p) + .6); w[0].rotation.z = -f; w[1].rotation.z = f; }));
 }

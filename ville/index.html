@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Le quartier Sport</title>
-<meta name="claude:search" content="Un petit jeu de conduite en 3D dans le navigateur : on roule en voiture dans un quartier au bord de la mer, au soleil couchant, avec un stade, un dojo, un phare et une plage. On pousse un ballon dans un but, on renverse des quilles et on découvre les étapes sportives d'un CV interactif.">
+<title>La ville de Samuel</title>
+<meta name="claude:search" content="Un jeu de conduite en 3D dans le navigateur : on explore en voiture une ville au bord de la mer, au soleil couchant. Six quartiers racontent un CV interactif : sport, parcours, projets, passions et contact. On y marque des buts, on fait un tour chronométré, on renverse un échiquier géant et on cherche sept boules de cristal.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f0b98a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,7 @@
 <style>
 :root { color-scheme: light; --ink: #14283d; --sea: #0f5f86; --cream: #fff6e6; --sun: #ff7a3d; --b: max(18px, env(safe-area-inset-bottom)); --l: max(18px, env(safe-area-inset-left)); --r: max(18px, env(safe-area-inset-right)); --t: max(16px, env(safe-area-inset-top)); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #e9b58d; color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e9b58d; color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; -webkit-user-select: none; user-select: none; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0; opacity: 0; transition: opacity 1s; }
 .ready #scene { opacity: 1; }
 button { font: 600 16px Inter, system-ui, sans-serif; color: var(--ink); border: 0; cursor: pointer; touch-action: manipulation; }
@@ -32,30 +32,41 @@ h1 { font: 700 clamp(44px, 7vw, 76px)/.98 "Space Grotesk", sans-serif; margin: 0
 #card { position: fixed; right: var(--r); bottom: var(--b); width: min(370px, calc(100vw - 36px)); padding: 20px 22px; border-radius: 20px; background: var(--cream); box-shadow: 0 18px 50px rgba(60,25,10,.34); opacity: 0; transform: translateY(24px); visibility: hidden; transition: opacity .35s, transform .35s, visibility 0s .35s; }
 #card.on { opacity: 1; transform: none; visibility: visible; transition: opacity .35s, transform .35s; } #card-icon { font-size: 30px; line-height: 1; } #card h2 { font: 700 24px/1.15 "Space Grotesk", sans-serif; margin: 10px 0 6px; } #card p { margin: 0; }
 #toast { position: fixed; left: 50%; top: 17%; transform: translate(-50%, -14px); padding: 13px 24px; border-radius: 16px; background: var(--sea); color: #fff; font: 700 clamp(17px, 2.4vw, 24px)/1.25 "Space Grotesk", sans-serif; text-align: center; max-width: calc(100vw - 36px); opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; } #toast.on { opacity: 1; transform: translate(-50%, 0); }
-#help { position: fixed; left: var(--l); bottom: var(--b); padding: 12px 18px; border-radius: 14px; background: rgba(20,40,61,.78); color: #fff; font-size: 14px; pointer-events: none; } #help.gone { opacity: 0 !important; } #help b { font-weight: 600; color: #ffd37a; }
+#help { position: fixed; left: calc(var(--l) + 184px); bottom: var(--b); max-width: calc(100vw - 620px); padding: 12px 18px; border-radius: 14px; background: rgba(20,40,61,.78); color: #fff; font-size: 14px; pointer-events: none; } #help.gone { opacity: 0 !important; } #help b { font-weight: 600; color: #ffd37a; }
+#score i { font-style: normal; } #menu button { min-width: 44px; }
+#mini { position: fixed; left: var(--l); bottom: var(--b); width: 168px; height: 168px; border-radius: 50%; border: 4px solid var(--cream); box-shadow: 0 10px 30px rgba(60,25,10,.32); cursor: pointer; }
+#chrono { position: fixed; top: var(--t); left: 50%; transform: translateX(-50%); padding: 6px 20px; border-radius: 14px; background: var(--sun); color: #2b0e02; font: 700 26px "Space Grotesk", sans-serif; font-variant-numeric: tabular-nums; display: none; } #chrono.on { display: block; }
+#plan { position: fixed; inset: 0; display: none; place-items: center; background: rgba(20,40,61,.55); z-index: 5; } #plan.on { display: grid; }
+#feuille { position: relative; width: min(92vw, 86vh, 820px); aspect-ratio: 1; border-radius: 26px; overflow: hidden; background: #4fa3b8; border: 6px solid var(--cream); box-shadow: 0 24px 70px rgba(20,10,5,.5); } #grande { width: 100%; height: 100%; display: block; }
+#lieux button { position: absolute; transform: translate(-50%, -50%); padding: 0 14px; min-height: 40px; border-radius: 12px; background: var(--cream); font-size: 14px; white-space: nowrap; box-shadow: 0 5px 16px rgba(40,20,5,.35); } #lieux button:hover { background: var(--sun); } #fermer { position: absolute; right: 14px; top: 14px; min-height: 44px; padding: 0 18px; border-radius: 14px; background: var(--ink); color: #fff; }
+#card-links { display: flex; flex-wrap: wrap; gap: 8px; } #card-links:not(:empty) { margin-top: 14px; } #card-links a { padding: 9px 14px; border-radius: 11px; background: var(--sea); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
 #pad { display: none; } #stick { position: fixed; left: calc(var(--l) + 6px); bottom: calc(var(--b) + 10px); width: 128px; height: 128px; border-radius: 50%; background: rgba(255,246,230,.3); border: 2px solid rgba(255,246,230,.75); touch-action: none; } #knob { position: absolute; inset: 34px; border-radius: 50%; background: var(--cream); box-shadow: 0 6px 16px rgba(60,25,10,.35); }
 .act { position: fixed; right: var(--r); width: 82px; height: 82px; border-radius: 50%; font-size: 14px; background: var(--cream); touch-action: none; box-shadow: 0 6px 18px rgba(60,25,10,.3); } #boost { bottom: calc(var(--b) + 8px); background: var(--sun); color: #2b0e02; } #brake { bottom: calc(var(--b) + 54px); right: calc(var(--r) + 92px); width: 68px; height: 68px; } .act:active { transform: scale(.94); }
 #fail { display: none; position: fixed; inset: 0; place-items: center; text-align: center; padding: 24px; background: var(--cream); font-size: 18px; } .fail #fail { display: grid; }
-@media (pointer: coarse) { #pad { display: block; } #help { display: none; } #card { bottom: auto; top: calc(var(--t) + 60px); padding: 14px 18px; } #card-icon { float: left; margin-right: 12px; } #card h2 { font-size: 19px; margin: 3px 0 6px; } #card p { font-size: 14.5px; clear: both; } #score { gap: 12px; padding: 10px 14px; } #toast { top: 38%; } }
-@media (max-width: 480px) { #score span { font-size: 0; } #score b { font-size: 16px; margin: 0; } #score b::before { content: attr(data-i) " "; font-size: 14px; } #menu button { padding: 0 12px; } }
+@media (pointer: coarse) { #pad { display: block; } #help { display: none; } #mini { bottom: auto; top: calc(var(--t) + 58px); width: 92px; height: 92px; border-width: 3px; } #chrono { top: calc(var(--t) + 58px); font-size: 20px; } #card { bottom: auto; top: calc(var(--t) + 60px); padding: 14px 16px; width: min(370px, calc(100vw - 140px)); } #lieux button { padding: 0 9px; font-size: 12px; min-height: 36px; } #card-icon { float: left; margin-right: 12px; } #card h2 { font-size: 19px; margin: 3px 0 6px; } #card p { font-size: 14.5px; clear: both; } #score { gap: 12px; padding: 10px 14px; } #toast { top: auto; bottom: calc(var(--b) + 160px); font-size: 17px; width: max-content; } }
+@media (max-width: 480px) { #score i { display: none; } #score { gap: 9px; padding: 10px 12px; } #menu { gap: 6px; } #score b { font-size: 14px; margin: 0; white-space: nowrap; } #score b::before { content: attr(data-i) " "; font-size: 14px; } #menu button { padding: 0; min-width: 40px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<canvas id="scene" tabindex="-1" aria-label="Un quartier au bord de la mer, au soleil couchant, vu depuis une petite voiture bleue"></canvas>
+<canvas id="scene" tabindex="-1" aria-label="Une ville au bord de la mer, au soleil couchant, vue depuis une petite voiture bleue"></canvas>
 <section id="intro">
-  <h1>Le quartier Sport</h1>
-  <p>22 ans de sport en club, à visiter en voiture : un stade, un dojo, des poteaux de rugby et une plage.</p>
-  <button type="button" id="go" disabled>Construction du quartier…</button>
+  <h1 data-en="Samuel’s city">La ville de Samuel</h1>
+  <p data-en="My CV, by car: six districts by the sea, 30 stops to discover, a lap to race and seven Dragon Balls to find.">Mon CV, à visiter en voiture : six quartiers au bord de la mer, 30 étapes à découvrir, un chrono à battre et sept boules de cristal à trouver.</p>
+  <button type="button" id="go" disabled data-en="Building the city…">Construction de la ville…</button>
   <div id="load"><div id="bar"></div></div>
 </section>
-<div id="score" class="hud"><span>Étapes<b id="count" data-i="📍">0/4</b></span><span>Buts<b id="goals" data-i="⚽">0</b></span><span>Boules de cristal<b id="balls" data-i="🐉">0/2</b></span></div>
-<div id="menu" class="hud"><button type="button" id="mute" aria-pressed="false">Son</button><button type="button" id="reset">Replacer</button></div>
-<div id="help" class="hud"><b>ZQSD</b> ou <b>flèches</b> pour conduire · <b>Maj</b> turbo · <b>Espace</b> frein à main · <b>R</b> replacer · souris pour regarder</div>
-<div id="pad" class="hud"><div id="stick" aria-label="Direction"><div id="knob"></div></div><button type="button" class="act" id="brake">Frein</button><button type="button" class="act" id="boost">Turbo</button></div>
-<aside id="card" aria-live="polite"><div id="card-icon"></div><h2 id="card-title"></h2><p id="card-text"></p></aside>
+<div id="score" class="hud"><span><i data-en="Stops">Étapes</i><b id="count" data-i="📍">0/30</b></span><span><i data-en="Goals">Buts</i><b id="goals" data-i="⚽">0</b></span><span><i data-en="Dragon Balls">Boules de cristal</i><b id="balls" data-i="🐉">0/7</b></span></div>
+<div id="menu" class="hud"><button type="button" id="lang" aria-label="Français / English">EN</button><button type="button" id="mute" aria-pressed="false" aria-label="Couper le son" data-en-label="Mute">🔊</button><button type="button" id="reset" aria-label="Replacer la voiture" data-en-label="Reset the car">↺</button></div>
+<canvas id="mini" class="hud" role="button" aria-label="Ouvrir la carte" data-en-label="Open the map"></canvas>
+<div id="chrono"></div>
+<div id="plan"><div id="feuille"><canvas id="grande"></canvas><div id="lieux"></div><button type="button" id="fermer" data-en="Close">Fermer</button></div></div>
+<div id="help" class="hud" data-en="&lt;b&gt;WASD&lt;/b&gt; or &lt;b&gt;arrows&lt;/b&gt; to drive · &lt;b&gt;Shift&lt;/b&gt; turbo · &lt;b&gt;Space&lt;/b&gt; handbrake · &lt;b&gt;C&lt;/b&gt; map · &lt;b&gt;R&lt;/b&gt; reset · mouse to look around"><b>ZQSD</b> ou <b>flèches</b> pour conduire · <b>Maj</b> turbo · <b>Espace</b> frein à main · <b>C</b> carte · <b>R</b> replacer · souris pour regarder</div>
+<div id="pad" class="hud"><div id="stick" aria-label="Direction"><div id="knob"></div></div><button type="button" class="act" id="brake" data-en="Brake">Frein</button><button type="button" class="act" id="boost">Turbo</button></div>
+<aside id="card" aria-live="polite"><div id="card-icon"></div><h2 id="card-title"></h2><p id="card-text"></p><div id="card-links"></div></aside>
 <div id="toast" role="status"></div>
-<div id="fail">La 3D n’a pas pu démarrer sur cet appareil. Essaie avec un navigateur à jour.</div>
+<div id="fail" data-en="The 3D scene could not start on this device. Try an up-to-date browser.">La 3D n’a pas pu démarrer sur cet appareil. Essaie avec un navigateur à jour.</div>
+<script>try { if ((/[?&]lang=(en|fr)/.exec(location.search) || [0, localStorage.getItem("sf-lang")])[1] === "en") { document.documentElement.lang = "en"; document.querySelectorAll("[data-en]").forEach(e => { e.innerHTML = e.dataset.en; }); document.querySelectorAll("[data-en-label]").forEach(e => e.setAttribute("aria-label", e.dataset.enLabel)); } } catch (e) {}</script>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script type="module" src="jeu.js"></script>
 </body>
